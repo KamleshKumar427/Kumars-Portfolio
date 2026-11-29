@@ -14,7 +14,7 @@ export function ContactSection() {
             Open to roles where <em>ownership</em> matters.
           </h2>
         </Reveal>
-        <Reveal delay={0.1}>
+        <Reveal delay={0.1} className="contact-actions-layer">
           <div className="contact-actions">
             <a className="btn btn--seal" href={`mailto:${profile.email}`}>
               Send email

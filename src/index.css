@@ -849,11 +849,6 @@ html.lenis body {
 .cv-menu--button {
   display: inline-flex;
 }
-.cv-menu--button .cv-menu-panel {
-  right: auto;
-  left: 0;
-  transform-origin: top left;
-}
 @keyframes popover-in {
   from {
     opacity: 0;
@@ -2566,6 +2561,11 @@ a.lab-card:hover {
 .contact-title em {
   font-style: normal;
   color: var(--accent);
+}
+/* The reveal wrappers are stacking contexts. Keep the open CV menu above the location line. */
+.contact-actions-layer {
+  position: relative;
+  z-index: 1;
 }
 .contact-actions {
   display: flex;
