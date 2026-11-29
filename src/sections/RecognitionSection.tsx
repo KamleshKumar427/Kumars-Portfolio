@@ -9,7 +9,7 @@ import { honours } from '../data/recognition'
  */
 export function RecognitionSection() {
   return (
-    <section id="recognition" className="section">
+    <section id="recognition" className="section section--alt">
       <div className="section-inner">
         <Reveal>
           <div className="section-head">

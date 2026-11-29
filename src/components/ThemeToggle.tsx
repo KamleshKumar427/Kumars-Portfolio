@@ -29,7 +29,10 @@ function MoonIcon() {
 
 export function ThemeToggle() {
   const { isDark, label, toggle } = useTheme()
+  return <ThemeSwitch isDark={isDark} label={label} toggle={toggle} />
+}
 
+export function ThemeSwitch({ isDark, label, toggle }: { isDark: boolean; label: string; toggle: () => void }) {
   return (
     <button
       type="button"

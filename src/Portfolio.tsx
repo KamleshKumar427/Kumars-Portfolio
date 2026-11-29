@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { Header } from './components/Header'
+import { HackathonRibbon } from './components/HackathonRibbon'
 import { SiteFooter } from './components/SiteFooter'
 import { Hero } from './sections/Hero'
 import { AboutSection } from './sections/AboutSection'
@@ -14,10 +16,11 @@ import { KoiPondSection } from './pond/KoiPondSection'
 import { useSeo } from './hooks/useSeo'
 
 /** Single-page sumi-e portfolio: hero → about → work → pond → path →
- *  skills → certifications → recognition → lab → voices → contact.
+ *  skills → certifications → award ribbon → lab → recognition → voices → contact.
  *  After the pond, sections alternate plain / tinted — keep it that way when
  *  adding one (the tint is the `section--alt` class). */
 export function Portfolio() {
+  const headerRef = useRef<HTMLElement>(null)
   useSeo({
     title: 'Kamlesh Kumar — AI Full-Stack Software Engineer · Helsinki',
     description:
@@ -26,15 +29,16 @@ export function Portfolio() {
   })
   return (
     <>
-      <Header />
+      <Header ref={headerRef} />
       <main id="top">
         <Hero />
         <AboutSection />
         <WorkSection />
-        <KoiPondSection />
+        <KoiPondSection headerRef={headerRef} />
         <PathSection />
         <SkillsSection />
         <CertificationsSection />
+        <HackathonRibbon />
         <LabSection />
         <RecognitionSection />
         <TestimonialsSection />

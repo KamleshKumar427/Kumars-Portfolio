@@ -212,7 +212,8 @@
   }
 }
 
-:root {
+:root,
+.koi-section[data-theme] {
   /* ── Semantic aliases → palette ── */
   --bg: var(--paper);
   --bg-2: var(--paper-2);
@@ -231,6 +232,9 @@
   --material: var(--nav-bg);
   --material-border: var(--line);
 
+}
+
+:root {
   /* ── Reading scale ──
      Set from a measured audit, not by eye: 20 text styles were under 12px,
      several uppercase at up to 0.22em tracking, and the longest reading lines
@@ -480,7 +484,24 @@ html.lenis body {
   inset: 0 0 auto 0;
   z-index: 100;
   border-bottom: 1px solid transparent;
-  transition: border-color var(--t-base) var(--ease);
+  opacity: var(--pond-nav-opacity, 1);
+  translate: 0 calc((var(--pond-nav-opacity, 1) - 1) * 100%);
+  transition: opacity 180ms ease-out, translate 180ms ease-out,
+    visibility 0s, border-color var(--t-base) var(--ease);
+}
+.nav[data-underwater] {
+  visibility: hidden;
+  transition-delay: 0s, 0s, 180ms, 0s;
+}
+/* Someone using a menu or tabbing through links keeps their navigation. */
+.nav:has([aria-expanded='true'], :focus-visible) {
+  opacity: 1;
+  translate: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav { translate: none; }
 }
 /* The bar's frosting lives on a pseudo-element, never on .nav itself. A
    backdrop-filter on .nav makes it the BACKDROP ROOT for everything inside it —
@@ -905,7 +926,7 @@ html.lenis body {
 .theme-switch.is-dark .theme-switch-thumb {
   transform: translateX(26px);
 }
-[data-theme='dark'] .theme-switch-thumb {
+.theme-switch.is-dark .theme-switch-thumb {
   background: color-mix(in srgb, var(--ink) 22%, var(--card));
 }
 
@@ -1608,6 +1629,92 @@ html.lenis body {
   font-size: var(--fs-read-lg);
   line-height: 1.6;
   color: var(--text-body);
+}
+
+/* A short award ribbon between Certifications and Personal projects. */
+.award-band {
+  padding-block: clamp(56px, 6vw, 80px) clamp(36px, 4vw, 56px);
+}
+.award-ribbon {
+  width: min(54rem, calc(100% - 2 * var(--gutter)));
+  margin-inline: auto;
+}
+.award-ribbon-title {
+  --cup-width: clamp(2.75rem, 5vw, 3.5rem);
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  max-width: 100%;
+  padding: 9px 1.1em 10px calc(var(--cup-width) + 1em);
+  color: var(--accent-text);
+  font-size: clamp(1.25rem, 2.6vw, 1.625rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.award-ribbon-title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+}
+.award-cup {
+  position: absolute;
+  top: 0;
+  left: 0.5em;
+  width: var(--cup-width);
+  height: auto;
+  transform: translateY(-50%);
+}
+:root[data-theme='light'] .award-cup {
+  filter: saturate(0.52) brightness(0.88) drop-shadow(0 1px 0.6px rgb(42 35 25 / 25%));
+}
+.award-ribbon-copy {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  color: var(--text-body);
+  font-size: var(--fs-read);
+  line-height: 1.6;
+}
+.award-ribbon-copy strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.award-ribbon-copy p + p,
+.award-cost {
+  margin-top: 12px;
+}
+.award-cost dt {
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.award-cost dd {
+  font-size: var(--fs-meta);
+}
+.award-cost strong {
+  margin-right: 0.2em;
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+.award-ribbon .proof-link {
+  color: color-mix(in srgb, var(--accent) 65%, var(--text));
+  font-weight: 600;
+}
+.award-ribbon .proof-links {
+  column-gap: 14px;
+}
+@media (min-width: 800px) {
+  .award-ribbon-copy {
+    grid-template-columns: 1.6fr 1fr;
+    gap: 32px;
+  }
+  .award-ribbon-copy > div + div {
+    border-left: 1px solid var(--separator);
+    padding-left: 24px;
+  }
 }
 
 /* Section heads in the Apple-style sections */
@@ -2512,9 +2619,7 @@ a.lab-card:hover {
   width: 100%;
   height: 100svh;
   min-height: 560px;
-  overflow: hidden;
-  background: radial-gradient(ellipse 70% 60% at 50% 42%, #7fcdd8, transparent 70%),
-    linear-gradient(180deg, #cfe9ea 0%, #3aa6b6 55%, #1c6f7e 100%);
+  overflow: clip;
   cursor: crosshair;
   /* Let vertical swipes scroll the page; taps still reach JS to feed the koi. */
   touch-action: pan-y;
@@ -2524,19 +2629,96 @@ a.lab-card:hover {
   width: 100%;
   height: 100%;
 }
-.koi-fallback {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 55% 50% at 50% 45%, rgba(110, 196, 212, 0.35), transparent 68%),
-    radial-gradient(circle at 50% 55%, #3d9aaa, #1a5c68 72%);
+/* The transparent pond renderer sits over a still of the lake. */
+.koi-section {
+  background: #c2d2c9 url('/images/hero/overhead-light.webp') center / cover;
 }
-.koi-vignette {
+.koi-section[data-theme='dark'] {
+  background: #1b293d url('/images/hero/overhead-dark.webp') center / cover;
+}
+@media (max-aspect-ratio: 4/5) {
+  .koi-section {
+    background-image: url('/images/hero/phone-overhead-light.webp');
+  }
+  .koi-section[data-theme='dark'] {
+    background-image: url('/images/hero/phone-overhead-dark.webp');
+  }
+}
+.koi-section:not(.is-ready) .koi-canvas { opacity: 0; }
+/* Cold starts and the static fallback show a frame of the actual school.
+   Once live, transparent renderers use the plain lake underneath the fish. */
+.koi-section:not(.is-ready) { background-image: url('/images/pond/wide-light.webp'); }
+.koi-section[data-theme='dark']:not(.is-ready) { background-image: url('/images/pond/wide-dark.webp'); }
+@media (max-aspect-ratio: 4/5) {
+  .koi-section:not(.is-ready) { background-image: url('/images/pond/portrait-light.webp'); }
+  .koi-section[data-theme='dark']:not(.is-ready) { background-image: url('/images/pond/portrait-dark.webp'); }
+}
+.pond-sound-rail {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 4;
+  padding: max(16px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 12px;
   pointer-events: none;
-  background: radial-gradient(ellipse 88% 84% at 50% 48%, transparent 62%, rgba(20, 70, 80, 0.22));
-  box-shadow: inset 0 1px 0 0 rgba(240, 250, 252, 0.18);
+}
+.pond-controls {
+  position: sticky;
+  inset: auto;
+  top: calc(max(16px, env(safe-area-inset-top)) + 56px * var(--pond-nav-opacity, 0));
+  width: max-content;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shore-sound button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 15px;
+  min-height: 44px;
+  color: var(--text);
+  background: var(--material);
+  border: 1px solid var(--glass-ring);
+  border-radius: 999px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+}
+.shore-sound button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.shore-sound svg { width: 16px; height: 16px; }
+.shore-sound button:hover { color: var(--accent); }
+.shore-sound [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pond-controls button {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pond-controls .theme-switch {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding-inline: 6px;
+  background: var(--material);
+  border: 1px solid var(--glass-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The header fades in place here. Clear its full height as it returns. */
+  .pond-controls {
+    top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));
+  }
 }
 /* the koi overlay keeps the original full-bleed layout (not the hero's rail) */
 .koi-section .scene-overlay {
@@ -2583,20 +2765,17 @@ a.lab-card:hover {
   gap: 9px;
 }
 .koi-section .scene-title {
-  color: #fff;
-  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.34);
+  color: var(--ink);
 }
 .koi-section .scene-eyebrow,
 .koi-section .scene-cue {
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
+  color: var(--ink);
 }
 .scene-cue-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #8fe0ea;
-  box-shadow: 0 0 10px #8fe0ea;
+  background: currentColor;
 }
 .koi-scrollcue {
   position: absolute;
@@ -2609,7 +2788,7 @@ a.lab-card:hover {
   font-size: 0.7rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(255, 252, 245, 0.7);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -3468,26 +3647,6 @@ button.img-slot {
   .portrait-frame:hover .portrait-figure {
     transform: translateY(-10px) scale(1.03);
     filter: drop-shadow(0 18px 24px color-mix(in srgb, var(--ink) 20%, transparent));
-  }
-}
-/* The ribbon pinned over the portrait's top-left corner. Its shades come
-   from the seal, so it follows the theme. */
-.portrait-ribbon {
-  position: absolute;
-  top: 0;
-  left: -34px;
-  z-index: 2;
-  width: 130px;
-  height: auto;
-  /* drawn running left to right; turned a quarter anticlockwise */
-  transform: rotate(-90deg);
-  transform-origin: 50% 50%;
-  pointer-events: none;
-}
-@media (max-width: 560px) {
-  .portrait-ribbon {
-    left: -8px;
-    width: 120px;
   }
 }
 .portrait-seal {

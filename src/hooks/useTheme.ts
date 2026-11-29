@@ -1,32 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
 import {
-  applyTheme,
   cycleTheme,
-  getStoredTheme,
   storeTheme,
   themeLabel,
-  type ThemePreference,
 } from '../lib/theme'
+import { useIsDark } from './useIsDark'
 
 export function useTheme() {
-  const [preference, setPreference] = useState<ThemePreference>(() => getStoredTheme())
-
-  useEffect(() => {
-    applyTheme(preference)
-  }, [preference])
-
-  const toggle = useCallback(() => {
-    setPreference((current) => {
-      const next = cycleTheme(current)
-      storeTheme(next)
-      return next
-    })
-  }, [])
+  const isDark = useIsDark()
+  const preference = isDark ? 'dark' : 'light'
 
   return {
     preference,
-    isDark: preference === 'dark',
+    isDark,
     label: themeLabel(preference),
-    toggle,
+    toggle: () => storeTheme(cycleTheme(preference)),
   }
 }

@@ -287,7 +287,7 @@ export function LabSection() {
   }, [])
 
   return (
-    <section id="lab" className="section section--alt" ref={sectionRef}>
+    <section id="lab" className="section" ref={sectionRef}>
       <div className="section-inner">
         <Reveal>
           <div className="section-head">

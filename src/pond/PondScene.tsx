@@ -1,140 +1,74 @@
 /**
- * The pond scene: boids sim loop + instanced fish/pellets/ripples + click-to-feed.
+ * The pond scene: schooling, floating food and feeding on the lake surface.
  * Food only disappears when a fish actually eats a pellet — not on proximity alone.
  */
 /* eslint-disable react-hooks/immutability -- This is an R3F simulation: per-frame
-   mutation of memoized instance buffers (pellets, ripples, boids, food) inside
+   mutation of memoized instance buffers (pellets, boids, food) inside
    useFrame/handlers is the required, performant pattern — instance matrices cannot
    be driven through React state. */
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { Environment, Lightformer, useGLTF } from '@react-three/drei'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import type { KoiConfig } from './koiConfig'
 import { createBoids, stepBoids, type FoodPoint } from './boids'
+import { PondWater, schoolLayer } from './PondWater'
+import type { WaterSurface } from './water/WaterSurface'
 import { PondFoliage } from './foliage'
-import {
-  createFishGeometry,
-  createRippleGeometry,
-  makePondFloorMaterial,
-  makeRippleMaterial,
-  makeWaterMaterial,
-} from './visuals'
+import { createSchool, koiVarieties } from './visuals'
+import { createFeedGrain } from './feedGrain'
 
 type Props = {
+  epoch: number
   cfg: KoiConfig
   reduced?: boolean
-  onFeed?: () => void
+  dark: boolean
+  feedQueue: RefObject<{ x: number; y: number }[]>
+  onImpact: () => void
+  onReady: () => void
 }
 
 const dummy = new THREE.Object3D()
 const tmpColor = new THREE.Color()
-const RIPPLE_DURATION = 1.6
+const pelletTones = ['#c2834c', '#a4643e', '#d7ab70', '#bc7650']
+const impactPoint = new THREE.Vector3()
+const tapPosition = new THREE.Vector2()
+const feedRay = new THREE.Raycaster()
+const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02)
 
-export function PondScene({ cfg, reduced = false, onFeed }: Props) {
+function framedConfig(cfg: KoiConfig, viewport: { width: number; height: number }) {
+  return {
+    ...cfg,
+    swimHalfWidth: Math.min(cfg.swimHalfWidth, viewport.width * 0.46),
+    swimHalfDepth: Math.min(cfg.swimHalfDepth, viewport.height * 0.53),
+  }
+}
+
+export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpact, onReady }: Props) {
   const fishRef = useRef<THREE.InstancedMesh>(null)
   const pelletRef = useRef<THREE.InstancedMesh>(null)
-  const rippleRef = useRef<THREE.InstancedMesh>(null)
+  const surfaceRef = useRef<WaterSurface | null>(null)
+  const drawn = useRef(false)
+  const liveWater = useThree(({ gl }) => gl.extensions.has('EXT_color_buffer_float')) && !reduced
+  const getScene = useThree(state => state.get)
+  const viewport = useThree(state => state.viewport)
+  const swimArea = useMemo(() => framedConfig(cfg, viewport), [cfg, viewport])
+  // Seed inside the visible water. Resizing updates the steering bounds while
+  // the same individuals continue swimming toward their current food.
+  const boids = useMemo(() => createBoids(framedConfig(cfg, getScene().viewport)), [cfg, getScene])
+  const school = useMemo(() => createSchool(cfg.fishCount), [cfg.fishCount])
+  const grain = useMemo(() => createFeedGrain(), [])
 
-  const fishGeo = useMemo(() => createFishGeometry(), [])
-  const waterMat = useMemo(() => makeWaterMaterial(cfg), [cfg])
-  const floorMat = useMemo(() => makePondFloorMaterial(cfg), [cfg])
-  const rippleGeo = useMemo(() => createRippleGeometry(cfg.limits.maxRipples), [cfg])
-  const rippleMat = useMemo(() => makeRippleMaterial(cfg), [cfg])
+  useEffect(() => () => {
+    school.geometry.dispose()
+    school.material.dispose()
+  }, [school])
+  useEffect(() => () => {
+    grain.geometry.dispose()
+    grain.texture.dispose()
+    grain.material.dispose()
+  }, [grain])
 
-  // Food pellet geometry + material as real objects passed via args — the same
-  // pattern the (rendering) fish and ripples use. The undefined-args + JSX-child
-  // form did not render reliably for this InstancedMesh.
-  const pelletGeo = useMemo(() => new THREE.SphereGeometry(1, 10, 8), [])
-  const pelletMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#b87838',
-        roughness: 0.78,
-        metalness: 0,
-        emissive: '#6b4518',
-        emissiveIntensity: 0.08,
-      }),
-    [],
-  )
-
-  // ── Optimized koi GLB → one normalized geometry + material for instancing ──
-  const koiGltf = useGLTF('/pond/koi.glb')
-  const proceduralFishMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        roughness: 0.3,
-        metalness: 0.04,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.22,
-        envMapIntensity: 0.7,
-      }),
-    [],
-  )
-  const koiModel = useMemo(() => {
-    let geo: THREE.BufferGeometry | null = null
-    let mat: THREE.Material | null = null
-    koiGltf.scene.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (m.isMesh && !geo) {
-        m.updateWorldMatrix(true, false)
-        geo = m.geometry.clone()
-        geo.applyMatrix4(m.matrixWorld) // bake the node transform into the verts
-        mat = Array.isArray(m.material) ? m.material[0] : m.material
-      }
-    })
-    if (!geo || !mat) return null
-    const g: THREE.BufferGeometry = geo
-    g.center()
-    const size = new THREE.Vector3()
-    g.computeBoundingBox()
-    g.boundingBox!.getSize(size)
-    // Lay the fish flat if authored vertical, then orient its length down +Z
-    // (boids treat +Z as "forward"). koiYawOffset flips it if the head's wrong.
-    if (size.y > size.x && size.y > size.z) {
-      g.rotateX(-Math.PI / 2)
-      g.computeBoundingBox()
-      g.boundingBox!.getSize(size)
-    }
-    if (size.x > size.z) {
-      g.rotateY(Math.PI / 2)
-      g.computeBoundingBox()
-      g.boundingBox!.getSize(size)
-    }
-    const s = cfg.koiLength / Math.max(size.z, 0.0001)
-    g.scale(s, s, s)
-    if (cfg.koiYawOffset) g.rotateY(cfg.koiYawOffset)
-    if (mat) {
-      const mp = mat as THREE.MeshStandardMaterial
-      mp.metalness = Math.min(mp.metalness ?? 0, 0.2) // tame any chrome-y look
-      mp.roughness = Math.max(mp.roughness ?? 0.5, 0.35)
-      mp.envMapIntensity = 0.6
-    }
-    return { geometry: g, material: mat }
-  }, [koiGltf, cfg.koiLength, cfg.koiYawOffset])
-
-  const useKoiModel = cfg.useModels && koiModel !== null
-  const instGeo = useKoiModel ? koiModel!.geometry : fishGeo
-  const instMat = useKoiModel ? koiModel!.material : proceduralFishMat
-
-  // Dispose the GPU resources we built imperatively (R3F only auto-disposes JSX
-  // primitives) on unmount or when cfg swaps them — avoids a leak across route
-  // changes. The koi *material* is owned by the useGLTF cache, so leave it alone.
-  useEffect(() => {
-    return () => {
-      waterMat.dispose()
-      floorMat.dispose()
-      rippleMat.dispose()
-      rippleGeo.dispose()
-      pelletGeo.dispose()
-      pelletMat.dispose()
-      proceduralFishMat.dispose()
-      fishGeo.dispose()
-      koiModel?.geometry.dispose()
-    }
-  }, [waterMat, floorMat, rippleMat, rippleGeo, pelletGeo, pelletMat, proceduralFishMat, fishGeo, koiModel])
-
-  const boids = useMemo(() => createBoids(cfg), [cfg])
   const food = useRef<FoodPoint[]>([])
   const foodId = useRef(0)
 
@@ -145,81 +79,31 @@ export function PondScene({ cfg, reduced = false, onFeed }: Props) {
       vel: Array.from({ length: n }, () => new THREE.Vector3()),
       active: new Uint8Array(n),
       landed: new Uint8Array(n),
+      firstGrain: new Uint8Array(n),
+      age: new Float32Array(n),
       // mass: 1 when fresh, drains toward 0 only while a fish is nibbling it.
       mass: new Float32Array(n),
-      landedAt: new Float32Array(n),
       expireAt: new Float32Array(n),
-      spawnAt: new Float32Array(n),
       next: 0,
     }
   }, [cfg])
 
-  const ripples = useMemo(() => {
-    const n = cfg.limits.maxRipples
-    return {
-      pos: Array.from({ length: n }, () => new THREE.Vector3()),
-      progress: new Float32Array(n).fill(1),
-      next: 0,
-    }
-  }, [cfg])
-
-  // Park every pellet out of view (mutates the shared pellet buffers).
-  function hideAllPellets() {
+  // Park the newly allocated pellets below the bed until the first feed.
+  useLayoutEffect(() => {
     const pm = pelletRef.current
     if (!pm) return
     dummy.position.set(0, -100, 0)
     dummy.scale.setScalar(0.0001)
     dummy.updateMatrix()
     for (let i = 0; i < cfg.limits.maxPellets; i++) {
-      pellets.active[i] = 0
-      pellets.mass[i] = 0
       pm.setMatrixAt(i, dummy.matrix)
+      pm.setColorAt(i, tmpColor.set(pelletTones[i % pelletTones.length]))
     }
     pm.instanceMatrix.needsUpdate = true
-  }
-
-  useEffect(() => {
-    const fish = fishRef.current
-    // Per-fish tints. For the GLB these multiply its baked livery, so a white
-    // entry keeps a koi its native gold and a colored entry repaints it.
-    if (fish) {
-      for (let i = 0; i < boids.length; i++) {
-        const tint = cfg.koiColors[boids[i].colorIndex % cfg.koiColors.length]
-        tmpColor.set(tint.hex)
-        if (tint.gain) tmpColor.multiplyScalar(tint.gain) // brighten past the gold livery
-        fish.setColorAt(i, tmpColor)
-      }
-      if (fish.instanceColor) fish.instanceColor.needsUpdate = true
-    }
-    hideAllPellets()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boids, cfg])
-
-  function spawnRipple(x: number, z: number) {
-    const n = cfg.limits.maxRipples
-    let idx = -1
-    for (let i = 0; i < n; i++) {
-      if (ripples.progress[i] >= 1) {
-        idx = i
-        break
-      }
-    }
-    if (idx < 0) {
-      idx = ripples.next % n
-      ripples.next++
-    }
-    ripples.pos[idx].set(x, 0.05, z)
-    ripples.progress[idx] = 0
-  }
+    if (pm.instanceColor) pm.instanceColor.needsUpdate = true
+  }, [cfg.limits.maxPellets])
 
   function feed(x: number, z: number) {
-    // Clamp the feed point into the elliptical swim area.
-    const e = Math.hypot(x / cfg.swimHalfWidth, z / cfg.swimHalfDepth)
-    if (e > 0.9) {
-      x = (x / e) * 0.9
-      z = (z / e) * 0.9
-    }
-
     const now = performance.now()
     if (food.current.length >= cfg.limits.maxFoodPoints) food.current.shift()
     food.current.push({
@@ -235,23 +119,18 @@ export function PondScene({ cfg, reduced = false, onFeed }: Props) {
       const idx = pellets.next % cfg.limits.maxPellets
       pellets.next++
       const a = Math.random() * Math.PI * 2
-      const rr = Math.random() * 0.55
-      pellets.pos[idx].set(x + Math.cos(a) * rr, 0.85 + Math.random() * 0.45, z + Math.sin(a) * rr)
-      pellets.vel[idx].set((Math.random() - 0.5) * 0.25, -1.1 - Math.random() * 0.5, (Math.random() - 0.5) * 0.25)
+      const lead = i === 0
+      const radius = lead ? 0 : 0.05 + Math.random() * 0.13
+      const speed = lead ? 0 : 0.28 + Math.random() * 0.62
+      pellets.pos[idx].set(x + Math.cos(a) * radius, lead ? 0.23 : 0.30 + Math.random() * 0.24, z + Math.sin(a) * radius)
+      pellets.vel[idx].set(Math.cos(a) * speed, -0.9, Math.sin(a) * speed)
       pellets.active[idx] = 1
       pellets.landed[idx] = 0
+      pellets.firstGrain[idx] = Number(lead)
+      pellets.age[idx] = 0
       pellets.mass[idx] = 1
-      pellets.spawnAt[idx] = now
-      pellets.landedAt[idx] = 0
       pellets.expireAt[idx] = 0
     }
-    spawnRipple(x, z)
-    onFeed?.()
-  }
-
-  function handlePointer(e: ThreeEvent<PointerEvent>) {
-    e.stopPropagation()
-    feed(e.point.x, e.point.z)
   }
 
   // An attractor lives as long as edible pellet *mass* remains near it; its
@@ -276,11 +155,15 @@ export function PondScene({ cfg, reduced = false, onFeed }: Props) {
     const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
     const now = performance.now()
-    waterMat.uniforms.uTime.value = t
 
+    for (const tap of feedQueue.current) {
+      feedRay.setFromCamera(tapPosition.set(tap.x, tap.y), state.camera)
+      if (feedRay.ray.intersectPlane(waterPlane, impactPoint)) feed(impactPoint.x, impactPoint.z)
+    }
+    feedQueue.current.length = 0
     syncFoodAttractors(now)
 
-    stepBoids(boids, food.current, reduced ? dt * 0.5 : dt, cfg, now)
+    stepBoids(boids, food.current, reduced ? dt * 0.5 : dt, swimArea, now)
 
     // Once fish reach a pile, sync the fade deadline to its pellets too.
     for (const f of food.current) {
@@ -301,13 +184,18 @@ export function PondScene({ cfg, reduced = false, onFeed }: Props) {
         const b = boids[i]
         const speed = b.vel.length()
         const heading = Math.atan2(b.vel.x, b.vel.z)
-        const sway = Math.sin(t * 6 + b.phase) * 0.14 * Math.min(speed / cfg.swimSpeed, 1.5)
-        dummy.position.set(b.pos.x, 0.1 + Math.sin(t * 1.3 + b.bobPhase) * 0.03, b.pos.z)
-        dummy.rotation.set(0, heading + sway, Math.sin(t * 3 + b.phase) * 0.04)
-        dummy.scale.setScalar(b.size)
+        const variety = koiVarieties[i % koiVarieties.length]
+        const size = cfg.fishScale * b.size * variety.length * THREE.MathUtils.clamp(viewport.width / 5, 0.77, 1)
+        const thrust = Math.min(speed / cfg.swimSpeed, 1.75)
+        b.phase += dt * (2.8 + 2.4 * thrust) * (reduced ? 0.50 : 1)
+        school.swim.setXY(i, b.phase, 0.065 + 0.12 * thrust)
+        dummy.position.set(b.pos.x, -0.15 + 0.035 * Math.sin(t * 0.9 + b.bobPhase), b.pos.z)
+        dummy.rotation.set(0, heading, Math.sin(b.phase) * 0.028)
+        dummy.scale.set(size * variety.girth, size, size)
         dummy.updateMatrix()
         fish.setMatrixAt(i, dummy.matrix)
       }
+      school.swim.needsUpdate = true
       fish.instanceMatrix.needsUpdate = true
     }
 
@@ -323,17 +211,30 @@ export function PondScene({ cfg, reduced = false, onFeed }: Props) {
         }
 
         const p = pellets.pos[i]
+        const v = pellets.vel[i]
+        pellets.age[i] += dt
         if (!pellets.landed[i]) {
-          pellets.vel[i].y -= 2.6 * dt
-          p.addScaledVector(pellets.vel[i], dt)
-          if (p.y <= 0.12) {
-            p.y = 0.12
+          v.y -= 6.8 * dt
+          p.addScaledVector(v, dt)
+          if (p.y <= 0.04) {
+            p.y = 0.04
             pellets.landed[i] = 1
-            pellets.landedAt[i] = now
-            spawnRipple(p.x, p.z)
+            pellets.age[i] = 0
+            v.multiplyScalar(0.34)
+            v.y = 0
+            if (pellets.firstGrain[i]) {
+              impactPoint.set(p.x, 0.02, p.z).project(state.camera)
+              surfaceRef.current?.tap((1 + impactPoint.x) / 2, (1 + impactPoint.y) / 2)
+              onImpact()
+            }
           }
         } else {
-          p.y = 0.12 + Math.sin(t * 2.2 + i * 0.7) * 0.014
+          const age = pellets.age[i]
+          p.addScaledVector(v, dt)
+          v.multiplyScalar(Math.exp(-3.5 * dt))
+          // Dip through the surface, rise, then rock gently in the swell.
+          p.y = 0.04 - 0.048 * Math.exp(-8 * age) * Math.sin(24 * age)
+            + 0.009 * Math.sin(t * 2.2 + i * 0.7)
 
           // Gradual nibbling: a pellet shrinks ONLY while a fish is actually on
           // it (within eat radius) — never on mere proximity. Crowding fish eat
@@ -350,88 +251,55 @@ export function PondScene({ cfg, reduced = false, onFeed }: Props) {
             if (pellets.mass[i] <= 0) {
               pellets.mass[i] = 0
               pellets.active[i] = 0
-              spawnRipple(p.x, p.z)
             }
           }
           if (pellets.expireAt[i] > 0 && now > pellets.expireAt[i]) pellets.active[i] = 0
         }
 
-        const bite = pellets.landed[i] ? 0.4 + 0.6 * pellets.mass[i] : 1
-        const base = pellets.landed[i] ? cfg.pelletSize : cfg.pelletSize * 0.75
-        const scale = base * bite
+        const scale = cfg.pelletSize * (0.82 + (i % 5) * 0.08) * Math.cbrt(Math.max(0, pellets.mass[i]))
+        const age = pellets.age[i]
+        const tilt = pellets.landed[i] ? 1.30 + 0.16 * Math.sin(t * 2.2 + i) - 0.60 * Math.exp(-9 * age) : 0.18 + age * 3.6
         dummy.position.copy(p)
-        dummy.rotation.set((i % 7) * 0.31, (i * 1.7) % (Math.PI * 2), (i % 5) * 0.22)
-        dummy.scale.set(Math.max(scale * 1.05, 0.0001), Math.max(scale * 0.72, 0.0001), Math.max(scale, 0.0001))
+        dummy.rotation.set(0, i * 2.4, tilt, 'YXZ')
+        dummy.scale.set(scale * 0.73, scale * (1.04 + 0.11 * (i % 4)), scale * 0.76)
         dummy.updateMatrix()
         pm.setMatrixAt(i, dummy.matrix)
       }
       pm.instanceMatrix.needsUpdate = true
     }
-
-    const rm = rippleRef.current
-    if (rm) {
-      const attr = rippleGeo.getAttribute('aProgress') as THREE.InstancedBufferAttribute
-      const step = dt / RIPPLE_DURATION
-      for (let i = 0; i < cfg.limits.maxRipples; i++) {
-        if (ripples.progress[i] < 1) {
-          ripples.progress[i] = Math.min(1, ripples.progress[i] + step)
-          dummy.position.copy(ripples.pos[i])
-          dummy.rotation.set(0, 0, 0)
-          dummy.scale.setScalar(1)
-          dummy.updateMatrix()
-          rm.setMatrixAt(i, dummy.matrix)
-        }
-        attr.setX(i, ripples.progress[i])
-      }
-      rm.instanceMatrix.needsUpdate = true
-      attr.needsUpdate = true
-    }
-  })
+  }, -1) // Position every fish before PondWater renders the underwater pass.
 
   return (
     <>
       <fog attach="fog" args={[cfg.palette.sky, 16, 36]} />
-      <ambientLight intensity={0.7} color="#dff2f6" />
-      <directionalLight position={[6, 11, 5]} intensity={1.5} color={cfg.palette.light} />
-      <directionalLight position={[-6, 5, -5]} intensity={0.4} color="#bfe6f0" />
-      <hemisphereLight args={['#dff4fb', cfg.palette.bank, 0.6]} />
+      <ambientLight layers-mask={3} intensity={dark ? 0.37 : 0.7} color="#dff2f6" />
+      <directionalLight layers-mask={3} position={[6, 11, 5]} intensity={dark ? 0.57 : 1.5} color={dark ? '#c3d3e5' : cfg.palette.light} />
+      <directionalLight layers-mask={3} position={[-6, 5, -5]} intensity={dark ? 0.16 : 0.4} color="#bfe6f0" />
+      <hemisphereLight layers-mask={3} args={['#dff4fb', cfg.palette.bank, dark ? 0.23 : 0.6]} />
 
-      {/* Inline golden-hour environment → wet, realistic reflections on the koi,
-          pads and pellets. Built from Lightformers, so no network/asset needed. */}
-      <Environment resolution={128} frames={1}>
+      {/* Inline golden-hour environment → wet, realistic reflections on the koi
+          and pellets. Built from Lightformers, so no network/asset needed. */}
+      <Environment resolution={128} frames={1} environmentIntensity={dark ? 0.16 : 1}>
         <color attach="background" args={[cfg.palette.sky]} />
         <Lightformer intensity={2.4} color={cfg.palette.light} position={[0, 6, 2]} scale={[12, 12, 1]} />
         <Lightformer intensity={1.1} color={cfg.palette.horizon} position={[4, 2, 4]} scale={[6, 6, 1]} />
         <Lightformer intensity={0.8} color="#bfe6f0" position={[-5, 3, -3]} scale={[6, 6, 1]} />
       </Environment>
 
-      {/* Mossy garden bank behind/around the water — the far shoreline. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.14, 0]}>
-        <planeGeometry args={[260, 220]} />
-        <meshStandardMaterial color={cfg.palette.bank} roughness={1} metalness={0} />
-      </mesh>
-
-      {/* Sandy floor — visible through clear water */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]}>
-        <planeGeometry args={[cfg.waterWidth * 1.04, cfg.waterDepth * 1.04]} />
-        <primitive object={floorMat} attach="material" />
-      </mesh>
-
-      {/* Full-width water surface — a wide plane that runs off both screen edges. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} onPointerDown={handlePointer}>
-        <planeGeometry args={[cfg.waterWidth, cfg.waterDepth, cfg.waterSegments[0], cfg.waterSegments[1]]} />
-        <primitive object={waterMat} attach="material" />
-      </mesh>
+      {liveWater && <PondWater epoch={epoch} dark={dark} surfaceRef={surfaceRef} />}
 
       {/* frustumCulled=false: instance matrices are driven per-frame, so the
           auto-computed bounding sphere goes stale and wrongly culls the whole
           mesh (this hid the food entirely — pellets are parked off-screen until
           fed, which baked a bounding sphere at y=-100). */}
-      <instancedMesh ref={fishRef} args={[instGeo, instMat, cfg.fishCount]} frustumCulled={false} />
+      <instancedMesh name="Koi school" ref={fishRef} layers={liveWater ? schoolLayer : 0} args={[school.geometry, school.material, cfg.fishCount]} frustumCulled={false}
+        onAfterRender={() => {
+          if (drawn.current) return
+          drawn.current = true
+          onReady()
+        }} />
 
-      <instancedMesh ref={pelletRef} args={[pelletGeo, pelletMat, cfg.limits.maxPellets]} frustumCulled={false} />
-
-      <instancedMesh ref={rippleRef} args={[rippleGeo, rippleMat, cfg.limits.maxRipples]} frustumCulled={false} />
+      <instancedMesh name="Floating food" ref={pelletRef} args={[grain.geometry, grain.material, cfg.limits.maxPellets]} frustumCulled={false} />
 
       <PondFoliage cfg={cfg} />
     </>

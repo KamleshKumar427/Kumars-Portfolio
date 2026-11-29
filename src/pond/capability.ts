@@ -3,7 +3,7 @@
  * WebGL-less browser gets something calm, never broken.
  *
  *  - 'none' → no WebGL → static CSS pond fallback.
- *  - 'lite' → low-power heuristic → fewer fish, no caustics.
+ *  - 'lite' → low-power heuristic → fewer fish and pellets.
  *  - 'full' → the full scene.
  */
 export type PondTier = 'full' | 'lite' | 'none'
@@ -13,10 +13,9 @@ let cached: PondTier | null = null
 function hasWebGL(): boolean {
   try {
     const canvas = document.createElement('canvas')
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')),
-    )
+    const gl = canvas.getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return Boolean(gl)
   } catch {
     return false
   }

@@ -11,7 +11,8 @@ Sumi-e: ink and water. A sheet of paper over water, ink that blooms as the point
 - **Styles:** all in `src/index.css` (about 3,600 lines). Tokens at the top, then one banner comment per area. Find a block by its banner: SHARED ATOMS, NAV, CV MENU, THEME SWITCH, HERO, INK PICKER, SECTION PRIMITIVES, WORK, TESTIMONIALS, LAB, PATH (education and skills), CONTACT + FOOTER, KOI POND, STARTUPS PAGE, IMAGE SLOT, LIGHTBOX, MOTION & TRANSPARENCY PREFERENCES, ABOUT · STATS · RECOGNITION · CERTIFICATIONS.
 - **Copy and figures:** `src/data/*.ts`. Components don't hold copy that changes.
 - **Motion:** constants in `src/lib/motion.ts`, the reveal wrapper in `src/components/ui/Reveal.tsx`, smooth scroll in `src/providers/SmoothScrollProvider.tsx`.
-- **Hero ink:** `src/hero/fluid/`, tuned in `inkConfig.ts`. **Koi pond:** `src/pond/`, tuned in `koiConfig.ts`.
+- **Hero ink:** `src/hero/fluid/` draws the original ink over paper. Visitors can drag ink, choose a swatch and clear the canvas. The hero is silent.
+- **Koi pond:** `src/pond/` draws the school under moving water. Sunlight reaches the granite shelf by day, and the surface reflects pine branches at night. The pond starts in the page theme and its switch changes only the pond. The opening still shows the school while the first live frame warms up. Toasted feed grains scatter and float until eaten. The first grain to land triggers a ripple and a recorded water droplet. Waves rise with scroll as the navbar fades out. The waves and drops share a quieter master level and the same mute control.
 - **Theme:** `src/lib/theme.ts` plus the inline script in `index.html`. `data-theme` sits on `<html>`, is stored in localStorage, and defaults to light.
 
 ## Tokens
@@ -24,6 +25,8 @@ Use tokens, never raw values. Palette tokens are defined per theme in `:root, [d
 - `--seal` vermilion #b23a2e / #e2573f · `--seal-ink` text on the seal
 - `--rule` strong ink line over figures and the lead glance rows #161a17 / rgba(236,235,230,.75) · `--hairline-strong` a firmer hairline #d3e3cb / rgba(235,236,240,.14)
 - `--alt-fill` tint for alternating sections · `--glass-*` glass controls · `--cert-bg`, `--cert-shadow` certification cards · `--grain`, `--halftone` paper texture (light only)
+
+**Award ribbon.** A full-width tinted band sits between the plain Certifications and Personal projects sections. A brass cup straddles the short notched ribbon. Its finish is muted on the pale background and gold in dark mode. Bold type picks out the consulting role and the projected annual costs. The account and contribution sit side by side on desktop and stack on phones, with both proof links below.
 
 **Semantic aliases** (prefer these in new code): `--bg`, `--bg-2`, `--surface`, `--surface-2`, `--surface-sunken`, `--text`, `--text-2`, `--text-body` (long paragraphs), `--separator`, `--accent`, `--accent-hover`, `--accent-text`, `--accent-wash`.
 

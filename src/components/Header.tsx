@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { CvMenu } from './CvMenu'
 import { ThemeToggle } from './ThemeToggle'
@@ -13,7 +13,7 @@ const LINKS = [
   { href: '#contact', label: 'Contact' },
 ]
 
-export function Header() {
+export function Header({ ref }: { ref?: Ref<HTMLElement> }) {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
 
@@ -25,7 +25,7 @@ export function Header() {
   }, [])
 
   return (
-    <header className={`nav ${scrolled ? 'is-scrolled' : ''} ${open ? 'is-menu-open' : ''}`}>
+    <header ref={ref} className={`nav ${scrolled ? 'is-scrolled' : ''} ${open ? 'is-menu-open' : ''}`}>
       <div className="nav-inner">
         {/* Seal only — the name is the h1 right below, so repeating it here
             just doubles it. The seal keeps the link clickable and branded;

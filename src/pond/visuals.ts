@@ -1,223 +1,192 @@
-/**
- * Pond visuals: koi geometry, animated water surface, ripple rings.
- * Golden-hour garden pond — clear teal water, not abyss-black.
- */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { KoiConfig } from './koiConfig'
 
-/** Koi silhouette: smooth tapered body, flat forked tail, low fins. Faces +Z. */
-export function createFishGeometry(): THREE.BufferGeometry {
+/** Each row supplies the ground, markings and accent on one fish. Length and
+ * girth vary independently so an older, broader koi can swim beside a juvenile. */
+const coats = { patches: 0, metallic: 1, netted: 2, cap: 3 } as const
+
+export const koiVarieties = [
+  { name: 'Kohaku', coat: 'patches', base: '#ddd6bf', mark: '#b44525', accent: '#98391e', length: 1.02, girth: 1.04, fins: 1.00 },
+  { name: 'Ogon', coat: 'metallic', base: '#a58441', mark: '#b89b58', accent: '#82673a', length: 0.78, girth: 0.86, fins: 0.90 },
+  { name: 'Shiro Utsuri', coat: 'patches', base: '#373b38', mark: '#d2cfba', accent: '#b7b6a4', length: 0.95, girth: 1.10, fins: 1.12 },
+  { name: 'Sanke', coat: 'patches', base: '#e2d9c4', mark: '#bc572e', accent: '#353935', length: 0.88, girth: 0.94, fins: 0.93 },
+  { name: 'Asagi', coat: 'netted', base: '#78878a', mark: '#57696e', accent: '#af6242', length: 0.92, girth: 0.89, fins: 1.03 },
+  { name: 'Tancho', coat: 'cap', base: '#d6d3bd', mark: '#ac4127', accent: '#bcbda9', length: 0.74, girth: 0.93, fins: 1.18 },
+] as const
+
+type Point = [number, number, number]
+
+/** A fan of gently cupped rays between a short fin root and a curved outer edge.
+ * UVs run along the edge and from the root to the tip of each ray. */
+function fin(rootA: Point, rootB: Point, outline: Point[]) {
+  const edge = new THREE.CatmullRomCurve3(outline.map(p => new THREE.Vector3(...p)))
+  const a = new THREE.Vector3(...rootA), b = new THREE.Vector3(...rootB)
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = []
+  const rays = 24, steps = 4
+  for (let i = 0; i <= rays; i++) {
+    const u = i / rays
+    const root = a.clone().lerp(b, u), tip = edge.getPoint(u)
+    for (let j = 0; j <= steps; j++) {
+      const v = j / steps, p = root.clone().lerp(tip, v)
+      p.y += 0.014 * Math.sin(v * Math.PI) * Math.sin(u * Math.PI)
+      positions.push(p.x, p.y, p.z)
+      uvs.push(u, v)
+      if (i && j) {
+        const k = i * (steps + 1) + j
+        indices.push(k - steps - 2, k - 1, k, k - steps - 2, k, k - steps - 1)
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+export function createSchool(count: number) {
   const parts: THREE.BufferGeometry[] = []
-
-  // Body — elongated, gently flattened torpedo that tapers toward the tail.
-  const body = new THREE.SphereGeometry(0.2, 24, 16)
-  const bp = body.attributes.position as THREE.BufferAttribute
-  for (let i = 0; i < bp.count; i++) {
-    const z = bp.getZ(i)
-    // taper: narrower toward the tail (-z), fuller at the head (+z)
-    const taper = THREE.MathUtils.lerp(0.55, 1.0, (z + 0.2) / 0.4)
-    bp.setX(i, bp.getX(i) * 0.46 * taper)
-    bp.setY(i, bp.getY(i) * 0.34 * taper)
-    bp.setZ(i, z * 1.35)
+  function add(geometry: THREE.BufferGeometry, part: number) {
+    geometry.setAttribute('bodyPart', new THREE.Float32BufferAttribute(
+      new Float32Array(geometry.attributes.position.count).fill(part), 1,
+    ))
+    parts.push(geometry)
   }
-  body.computeVertexNormals()
-  parts.push(body)
 
-  // Caudal fin — a flat, forked tail (two thin blades).
-  const makeBlade = (rot: number, off: number) => {
-    const blade = new THREE.ConeGeometry(0.13, 0.34, 5)
-    blade.scale(1.0, 0.22, 1.0) // flatten vertically into a fin
-    blade.rotateX(-Math.PI / 2)
-    blade.rotateZ(rot)
-    blade.translate(off, 0.02, -0.4)
-    return blade
+  // Radius from tail stock to nose. Revolving this profile gives rounded
+  // shoulders, a blunt carp head and a narrow hinge for the caudal fin.
+  const profile = [[0,-0.54],[0.038,-0.49],[0.055,-0.36],[0.105,-0.19],
+    [0.157,0.03],[0.174,0.21],[0.158,0.37],[0.130,0.47],[0.080,0.57],[0.036,0.61],[0,0.62]]
+  const curve = new THREE.SplineCurve(profile.map(([r,z]) => new THREE.Vector2(r,z)))
+  const body = new THREE.LatheGeometry(curve.getPoints(48), 40)
+  body.rotateX(Math.PI / 2).scale(1, 0.83, 1)
+  add(body, 0)
+
+  // Two rounded caudal lobes meet at a shallow notch. The slight twist
+  // exposes a different face of the fan on each half of a tail beat.
+  add(fin([0,-0.035,-0.43], [0,0.035,-0.43], [
+    [0,-0.04,-0.47],[-0.030,-0.11,-0.61],[-0.077,-0.176,-0.80],[-0.078,-0.161,-0.86],
+    [-0.041,-0.077,-0.81],[0,0,-0.735],[0.042,0.085,-0.82],[0.084,0.177,-0.875],
+    [0.078,0.187,-0.80],[0.030,0.118,-0.60],[0,0.044,-0.47],
+  ]), 1)
+  add(fin([0,0.137,0.23], [0,0.063,-0.30], [
+    [0,0.15,0.22],[0.008,0.222,0.12],[0.014,0.177,-0.10],[0,0.083,-0.32],
+  ]), 1)
+  for (const side of [-1, 1]) {
+    add(fin([side*0.14,-0.014,0.29], [side*0.15,-0.033,0.17], [
+      [side*0.16,-0.020,0.28],[side*0.25,-0.032,0.21],[side*0.31,-0.045,0.095],
+      [side*0.285,-0.050,0.052],[side*0.225,-0.056,0.070],[side*0.157,-0.041,0.14],
+    ]), 1)
+    add(fin([side*0.11,-0.048,-0.065], [side*0.095,-0.045,-0.17], [
+      [side*0.13,-0.051,-0.09],[side*0.19,-0.065,-0.21],[side*0.155,-0.069,-0.255],[side*0.10,-0.050,-0.20],
+    ]), 1)
+    // Eyes sit high on the sides, catching a small highlight as the fish turns.
+    const eye = new THREE.SphereGeometry(1, 12, 8)
+    eye.scale(0.026,0.024,0.031).translate(side*0.119,0.045,0.464)
+    add(eye, 2)
+    const pupil = new THREE.SphereGeometry(1, 10, 8)
+    pupil.scale(0.017,0.016,0.019).translate(side*0.131,0.055,0.469)
+    add(pupil, 3)
+    const whisker = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*0.050,-0.028,0.58), new THREE.Vector3(side*0.075,-0.047,0.589),
+      new THREE.Vector3(side*0.104,-0.055,0.56),
+    ])
+    add(new THREE.TubeGeometry(whisker, 6, 0.004, 5, false), 2)
   }
-  parts.push(makeBlade(0.42, -0.05))
-  parts.push(makeBlade(-0.42, 0.05))
+  const geometry = mergeGeometries(parts)
+  parts.forEach(p => p.dispose())
 
-  // Dorsal fin — low, soft ridge.
-  const dorsal = new THREE.ConeGeometry(0.06, 0.16, 4)
-  dorsal.scale(0.5, 1, 1.7)
-  dorsal.translate(0, 0.12, 0.0)
-  parts.push(dorsal)
+  const varieties = Array.from({ length: count }, (_, i) => koiVarieties[i % koiVarieties.length])
+  for (const [attribute, key] of [['groundColor','base'], ['patchColor','mark'], ['accentColor','accent']] as const) {
+    const colors = varieties.flatMap(v => new THREE.Color(v[key]).toArray())
+    geometry.setAttribute(attribute, new THREE.InstancedBufferAttribute(new Float32Array(colors), 3))
+  }
+  const features = varieties.flatMap(v => [coats[v.coat], v.fins])
+  geometry.setAttribute('features', new THREE.InstancedBufferAttribute(new Float32Array(features), 2))
+  const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage)
+  geometry.setAttribute('swim', swim)
 
-  // Pectoral fins — small flat paddles.
-  const pec = new THREE.ConeGeometry(0.06, 0.16, 4)
-  pec.scale(1, 0.18, 1)
-  const pecL = pec.clone()
-  pecL.rotateZ(0.5)
-  pecL.rotateX(-Math.PI / 2)
-  pecL.translate(-0.13, -0.03, 0.08)
-  parts.push(pecL)
-  const pecR = pec.clone()
-  pecR.rotateZ(-0.5)
-  pecR.rotateX(-Math.PI / 2)
-  pecR.translate(0.13, -0.03, 0.08)
-  parts.push(pecR)
-
-  const merged = mergeGeometries(parts, false)
-  merged.computeVertexNormals()
-  return merged
-}
-
-/**
- * Clear pond water: visibly *floating* surface (animated waves → real normals),
- * flowing caustics, a warm golden-hour sky reflection (fresnel) and moving sun
- * glints. Lit from analytic wave normals so it reads as water, never a flat void.
- */
-export function makeWaterMaterial(cfg: KoiConfig): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    uniforms: {
-      uTime: { value: 0 },
-      uRadius: { value: cfg.waterWidth * 0.3 },
-      uDeep: { value: new THREE.Color(cfg.palette.deep) },
-      uShallow: { value: new THREE.Color(cfg.palette.shallow) },
-      uSurface: { value: new THREE.Color(cfg.palette.surface) },
-      uCaustic: { value: new THREE.Color(cfg.palette.caustic) },
-      uHorizon: { value: new THREE.Color(cfg.palette.horizon) },
-      uSun: { value: new THREE.Color(cfg.palette.light) },
-      uCaustics: { value: cfg.caustics ? 1 : 0 },
-    },
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      varying vec2 vP;
-      varying vec3 vWorld;
-      varying vec3 vNormalW;
-
-      float waveH(vec2 p, float t) {
-        return sin(p.x * 0.7 + t * 0.8) * 0.042
-             + sin(p.y * 0.9 - t * 0.65) * 0.034
-             + sin((p.x + p.y) * 0.55 + t * 1.1) * 0.024;
-      }
-
-      void main() {
-        vec3 pos = position;
-        float t = uTime;
-        pos.z += waveH(pos.xy, t);
-
-        // Analytic surface normal from the wave field → proper lighting.
-        float e = 0.18;
-        float hx = waveH(pos.xy + vec2(e, 0.0), t) - waveH(pos.xy - vec2(e, 0.0), t);
-        float hy = waveH(pos.xy + vec2(0.0, e), t) - waveH(pos.xy - vec2(0.0, e), t);
-        vec3 n = normalize(vec3(-hx / (2.0 * e), -hy / (2.0 * e), 1.0));
-        vNormalW = normalize(mat3(modelMatrix) * n);
-
-        vec4 wp = modelMatrix * vec4(pos, 1.0);
-        vWorld = wp.xyz;
-        vP = pos.xy;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uRadius;
-      uniform vec3 uDeep;
-      uniform vec3 uShallow;
-      uniform vec3 uSurface;
-      uniform vec3 uCaustic;
-      uniform vec3 uHorizon;
-      uniform vec3 uSun;
-      uniform float uCaustics;
-      varying vec2 vP;
-      varying vec3 vWorld;
-      varying vec3 vNormalW;
-
-      float caustic(vec2 p) {
-        float t = uTime * 0.3;
-        vec2 q = p * 1.9;
-        return sin(q.x + t) + sin(q.y - t * 1.05)
-             + sin((q.x + q.y) * 0.7 + t * 1.2)
-             + sin(length(q) * 1.4 - t);
-      }
-
-      void main() {
-        vec3 N = normalize(vNormalW);
-        vec3 V = normalize(cameraPosition - vWorld);
-        vec3 L = normalize(vec3(0.4, 0.9, 0.25));
-
-        float d = length(vP) / max(uRadius, 0.001);
-        vec3 water = mix(uShallow, uDeep, smoothstep(0.0, 1.0, d));
-        water = mix(water, uSurface, 0.16);
-
-        // Flowing caustic shimmer through the clear water.
-        float c = caustic(vP);
-        c = smoothstep(0.7, 2.4, c) * uCaustics;
-        water += uCaustic * c * 0.16;
-
-        // Fresnel sky reflection — warm golden horizon at grazing angles (subtle,
-        // so it doesn't read as drifting yellow blobs).
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        vec3 col = mix(water, uHorizon, fres * 0.4);
-
-        // Moving sun glints — gentle surface sparkle.
-        vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 150.0);
-        col += uSun * spec * 0.7;
-
-        // Gentle diffuse shaping so ripples catch light.
-        col *= 0.72 + 0.28 * max(dot(N, L), 0.0);
-
-        gl_FragColor = vec4(col, 0.94);
-      }
-    `,
+  const material = new THREE.MeshStandardMaterial({
+    roughness: 0.56, metalness: 0, envMapIntensity: 0.40,
+    transparent: true, side: THREE.DoubleSide, forceSinglePass: true,
   })
-}
-
-/** Sandy pond floor — visible through the water for depth. */
-export function makePondFloorMaterial(cfg: KoiConfig): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: cfg.palette.floor,
-    roughness: 0.95,
-    metalness: 0,
-  })
-}
-
-export function createRippleGeometry(maxRipples: number): THREE.InstancedBufferGeometry {
-  const ring = new THREE.RingGeometry(0.68, 1.0, 56) // thicker ring → reads stronger
-  ring.rotateX(-Math.PI / 2)
-
-  const geo = new THREE.InstancedBufferGeometry()
-  geo.index = ring.index
-  geo.attributes = ring.attributes
-  geo.instanceCount = maxRipples
-  geo.setAttribute(
-    'aProgress',
-    new THREE.InstancedBufferAttribute(new Float32Array(maxRipples).fill(1), 1),
-  )
-  return geo
-}
-
-export function makeRippleMaterial(cfg: KoiConfig): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uColor: { value: new THREE.Color(cfg.palette.caustic) },
-      uIntensity: { value: cfg.rippleIntensity },
-      uMaxRadius: { value: 2.4 },
-    },
-    vertexShader: /* glsl */ `
-      attribute float aProgress;
-      uniform float uMaxRadius;
-      varying float vAlpha;
-      void main() {
-        float p = clamp(aProgress, 0.0, 1.0);
-        float radius = 0.3 + p * uMaxRadius;
-        vec3 pos = position * radius;
-        vAlpha = smoothstep(0.0, 0.06, p) * (1.0 - p) * 1.35;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `
+      #include <common>
+      attribute float bodyPart;
+      attribute vec2 swim, features;
+      attribute vec3 groundColor, patchColor, accentColor;
+      varying vec3 skin;
+      flat varying vec3 ground, markings, accent;
+      varying vec2 finUv;
+      flat varying float part, variety, coat;
+    `).replace('#include <beginnormal_vertex>', `
+      #include <beginnormal_vertex>
+      float tail = clamp((0.35-position.z)/1.25, 0.0, 1.0);
+      float phase = swim.x + 4.4*position.z;
+      float bend = swim.y*tail*tail*sin(phase);
+      float slope = swim.y*tail*(4.4*tail*cos(phase) - 1.6*sin(phase));
+      objectNormal.z -= objectNormal.x*slope;
+    `).replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      skin = position; part = bodyPart; finUv = uv;
+      ground = groundColor; markings = patchColor; accent = accentColor;
+      coat = features.x;
+      float finSpan = features.y;
+      variety = float(gl_InstanceID % ${koiVarieties.length});
+      if (bodyPart == 1.0) {
+        transformed.x *= 1.0 + (finSpan-1.0)*uv.y;
+        transformed.z += min(0.0,position.z+0.49)*(finSpan-1.0);
+        if (position.z < -0.43) transformed.x += position.y*(0.40+0.25*sin(phase))*uv.y;
+        else transformed.y += 0.026*sin(swim.x+2.0*uv.x)*uv.y*smoothstep(0.085,0.14,abs(position.x));
       }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      uniform float uIntensity;
-      varying float vAlpha;
-      void main() {
-        if (vAlpha <= 0.001) discard;
-        gl_FragColor = vec4(uColor, vAlpha * uIntensity);
+      transformed.x += bend;
+    `)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
+      #include <common>
+      varying vec3 skin;
+      flat varying vec3 ground, markings, accent;
+      varying vec2 finUv;
+      flat varying float part, variety, coat;
+      float marking(vec2 p, vec2 center, vec2 radius) {
+        return 1.0-smoothstep(0.87,1.03,length((p-center)/radius));
       }
-    `,
-  })
+    `).replace('#include <color_fragment>', `
+      #include <color_fragment>
+      // Unroll the skin along the spine. Markings wrap onto both flanks and
+      // stay attached to the fish while the tail flexes in the vertex stage.
+      vec2 p = vec2(skin.z,0.17*atan(skin.x,skin.y));
+      vec2 q = p + 0.023*sin(p.yx*31.0 + variety*2.1 + sin(p*19.0));
+      float shift = 0.08*sin(2.4*variety);
+      float hi = max(marking(q,vec2(0.34,shift-0.06),vec2(0.18,0.23)),
+                 max(marking(q,vec2(0.035,-shift+0.08),vec2(0.15,0.235)),
+                     marking(q,vec2(-0.25,shift-0.04),vec2(0.155,0.20))));
+      float sumi = max(marking(q,vec2(0.15,-0.105),vec2(0.077,0.11)),
+                   max(marking(q,vec2(-0.055,0.16),vec2(0.067,0.10)),
+                       marking(q,vec2(-0.32,-0.14),vec2(0.06,0.09))));
+      vec3 pigment = mix(mix(ground, markings, hi), accent, sumi);
+      if (coat == ${coats.metallic}.0) pigment = mix(ground,markings,smoothstep(-0.05,0.13,skin.y));
+      if (coat == ${coats.netted}.0) pigment = mix(markings,accent,smoothstep(0.18,0.30,abs(p.y)));
+      if (coat == ${coats.cap}.0) pigment = mix(ground,markings,marking(p,vec2(0.405,0.007),vec2(0.094,0.091)));
+
+      // Stagger the rows of scales, leaving the head smooth. Filter the
+      // scale rims away at distance so a moving fish doesn't sparkle.
+      vec2 rows = vec2(p.x*35.0,p.y*37.0);
+      rows.y += 0.5*mod(floor(rows.x),2.0);
+      float rim = smoothstep(0.34,0.53,length(fract(rows)-0.5));
+      float detail = (1.0-smoothstep(0.30,0.42,skin.z))*(1.0-smoothstep(0.22,0.75,fwidth(p.x)*35.0));
+      pigment *= 1.0-detail*rim*(coat == ${coats.netted}.0 ? 0.52 : 0.15);
+      float gill = (1.0-smoothstep(0.0,0.014,abs(skin.z-(0.31+1.8*skin.y*skin.y))))*smoothstep(0.10,0.15,abs(skin.x));
+      pigment *= 1.0-0.23*gill;
+      if (part == 1.0) {
+        float ray = pow(0.5+0.5*cos(6.283*finUv.x*12.0),4.0);
+        pigment = mix(ground*0.62,vec3(0.20,0.19,0.135),0.48+0.25*finUv.y)*(0.82+0.38*ray);
+        diffuseColor.a *= 1.0-finUv.y*(0.38-0.16*ray);
+      } else if (part == 2.0) pigment = vec3(0.22,0.16,0.076);
+      else if (part == 3.0) pigment = vec3(0.006,0.009,0.010);
+      diffuseColor.rgb = pigment;
+    `)
+  }
+  return { geometry, material, swim }
 }

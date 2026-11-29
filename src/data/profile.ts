@@ -4,12 +4,12 @@ export const profile = {
   tagline:
     'Full-stack engineer on a PCI DSS Level 1 payment gateway, and the only engineer on a live recruitment platform (1,600+ users, 250+ companies). MSc Computer Science, University of Helsinki.',
   summary:
-    'AI full-stack engineer with 2+ years owning production systems end to end. I take on the work most people would rather not touch — payment routing, PCI-compliant APIs, database internals — and I see it through: from a fintech gateway moving tens of millions of euros to a recruitment platform I ran as its only engineer.',
+    'AI full-stack engineer with experience owning production systems end to end. I take on the work most people would rather not touch — payment routing, PCI-compliant APIs, database internals — and I see it through: from a fintech gateway moving tens of millions of euros to a recruitment platform I ran as its only engineer.',
   /** The only place on the site that speaks in the first person, and it stays
    *  a gist: the roles, degrees and projects below are the detail, so saying
    *  it twice only made people skim. Set in giant quote marks (AboutSection). */
   about:
-    'A proactive full-stack software engineer, with 2.5 years of production work experience on a PCI DSS Level 1 payment gateway, a recruitment platform, and open‑source database tooling.',
+    'A proactive full-stack software engineer with two years of experience working on a PCI DSS Level 1 payment gateway, a recruitment platform, and open‑source database tooling.',
   /** Second line of the statement: smaller, in serif italic. */
   aboutNote: 'I hold a BSc in Computer Science and MSc completing soon.',
   /** Caption at the portrait's corner. */

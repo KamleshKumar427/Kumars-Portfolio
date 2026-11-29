@@ -23,6 +23,26 @@ When these pull in different directions, the visitor wins: clarity first, then c
 - Figures are pulled out of sentences and shown with the `Figures` component (ledger or margin notes): ink on a rule, never in boxes. Proof sits next to the claim it supports: transcripts, certificates, repos.
 - 2026-10-06: About, Experience, Education and Recognition redesigned from a Claude Design handoff (portrait with seal, margin figures, ledger figures). Boxed stat tiles are retired.
 
+- 2026-11-27: Keep the original name treatment, ink palette and edge-to-edge brush on the first screen. The canvas should feel like real water seen from above. Kamlesh turned down the separate glass vessel and gallery layout.
+- 2026-11-27: Keep the water highlights small enough that the name leads. The light and dark water should belong to the paper and charcoal themes, with a visible sense of depth beneath the ink.
+- 2026-11-27: The reference is a clear lake viewed from above. Keep the bottom visible through the deeper water, with just a few small submerged stones to show scale.
+- 2026-11-27: Keep the viewpoint steady while painting. The water should follow the hand locally, turn with the ink and settle after release.
+- 2026-11-27: Dark mode should feel like a lake at night. Keep the stones in place, remove the sunlight on the floor and let the moving surface reflect the night sky.
+- 2026-11-27: Let waves roll from the upper left to the lower right in both themes. The beach reference is the jaag that gathers on a crest and breaks apart behind it.
+- 2026-11-27: Space the incoming crests unevenly. Some swells should pass almost clear. Strong breakers should leave broader, denser patches of jhaag, especially over shallow water.
+- 2026-11-27: Keep the irregular gaps between arrivals and speed up the crests by 1.5×. Reserve the threefold increase in foam width for occasional breakers.
+- 2026-11-28: Let visitors turn on natural shore sounds. Time each wash to the visible waves and keep the sound easy to pause.
+- 2026-11-28: Use the same water in the koi pond. Preserve feeding. Let the sound follow the pond into and out of view, with a mute control.
+- 2026-11-29: Remove the lotus flowers. Feeding taps should ripple the water like the hero. Use natural food colours and give the koi distinct markings, builds and sizes.
+- 2026-11-29: Let the navbar fade away and the shore sound rise as the pond fills the screen. Reverse both on the way out. Keep mute in the upper right, give each feed a quiet water drop, and make the koi and food easier to see.
+
+- 2026-11-29: Show koi with the first view of water. Keep their markings readable at night and offer the theme switch beside mute. Use a recorded water impact as warm feed grains land.
+
+- 2026-11-29: Keep the deployed ink canvas and silence on the hero. Keep the lake in the pond, give it its own day/night switch, and play the waves and one water droplet at 60% of the previous mix.
+- 2026-11-29: Keep the upper-left corner of the About portrait clear. Turn both pond sounds down again to 60% of that mix so the waves and feeding drops sit quietly in the background.
+- 2026-11-29: Feature the Netlight win once between Certifications and Personal projects, with its own alternating background. Use “Netlight Consultancy Hackathon Winner” on a compact ribbon, with a cup halfway above its top edge. Keep the first-person account, LinkedIn post and slides together.
+- 2026-11-29: Use a muted brass cup in light mode and the original gold in dark mode. Give the team's consulting role and the modeled cost change enough emphasis to find them at a glance.
+
 ## Scope: improvise without overreaching
 
 1. **Always:** do exactly what was asked, to the bar above, in both themes and at phone width.

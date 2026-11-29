@@ -26,7 +26,6 @@ export type Boid = {
   bobPhase: number
   wanderAngle: number
   size: number
-  colorIndex: number
   /** Locked food id — fish stay on this pile until it is gone. */
   foodLock: number | null
 }
@@ -59,25 +58,31 @@ function limit(v: THREE.Vector3, max: number) {
   if (len > max && len > 0) v.multiplyScalar(max / len)
 }
 
+// The still and the live school open in this same arrangement. Steering,
+// tail beats and swimming speeds diverge naturally once the scene is visible.
+const openingSchool = [
+  { x: 0.38, z: -0.68, heading: -1.18, size: 1.06 },
+  { x: -0.56, z: 0.23, heading: 0.93, size: 0.98 },
+  { x: 0.52, z: 0.18, heading: -2.34, size: 1.10 },
+  { x: -0.18, z: 0.53, heading: 1.84, size: 0.92 },
+  { x: -0.62, z: -0.10, heading: 1.12, size: 0.90 },
+  { x: 0.05, z: -0.11, heading: -0.55, size: 1.02 },
+]
+
 export function createBoids(cfg: KoiConfig): Boid[] {
   const boids: Boid[] = []
-  const hw = cfg.swimHalfWidth * 0.7
-  const hd = cfg.swimHalfDepth * 0.7
   for (let i = 0; i < cfg.fishCount; i++) {
-    const a = Math.random() * Math.PI * 2
-    const d = Math.sqrt(Math.random())
-    const heading = Math.random() * Math.PI * 2
+    const start = openingSchool[i % openingSchool.length]
     boids.push({
-      pos: new THREE.Vector3(Math.cos(a) * d * hw, 0, Math.sin(a) * d * hd),
-      vel: new THREE.Vector3(Math.cos(heading), 0, Math.sin(heading)).multiplyScalar(
+      pos: new THREE.Vector3(start.x * cfg.swimHalfWidth, 0, start.z * cfg.swimHalfDepth),
+      vel: new THREE.Vector3(Math.sin(start.heading), 0, Math.cos(start.heading)).multiplyScalar(
         cfg.swimSpeed * 0.5,
       ),
       maxSpeed: cfg.swimSpeed * (0.82 + Math.random() * 0.36),
       phase: Math.random() * Math.PI * 2,
       bobPhase: Math.random() * Math.PI * 2,
-      wanderAngle: heading,
-      size: 0.85 + Math.random() * 0.4,
-      colorIndex: i % cfg.koiColors.length,
+      wanderAngle: Math.PI / 2 - start.heading,
+      size: start.size,
       foodLock: null,
     })
   }
@@ -191,7 +196,8 @@ export function stepBoids(
     acc.addScaledVector(coh, w.cohesion * (fed ? 0.4 : 1))
     acc.addScaledVector(ali, w.alignment * (fed ? 0.35 : 1))
     acc.addScaledVector(wan, w.wander * (fed ? 0.18 : 1))
-    acc.addScaledVector(bnd, w.bounds)
+    // A meal at the edge can draw fish out of their usual swimming area.
+    if (!fed) acc.addScaledVector(bnd, w.bounds)
     if (fed) acc.addScaledVector(seek, cfg.foodAttraction)
     acc.y = 0
 
