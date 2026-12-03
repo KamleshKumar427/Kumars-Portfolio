@@ -42,6 +42,15 @@ When these pull in different directions, the visitor wins: clarity first, then c
 - 2026-11-29: Keep the upper-left corner of the About portrait clear. Turn both pond sounds down again to 60% of that mix so the waves and feeding drops sit quietly in the background.
 - 2026-11-29: Feature the Netlight win once between Certifications and Personal projects, with its own alternating background. Use “Netlight Consultancy Hackathon Winner” on a compact ribbon, with a cup halfway above its top edge. Keep the first-person account, LinkedIn post and slides together.
 - 2026-11-29: Use a muted brass cup in light mode and the original gold in dark mode. Give the team's consulting role and the modeled cost change enough emphasis to find them at a glance.
+- 2026-12-03: Let neighbouring strokes flow into one another in the hero. The colour at the seam should depend on how much of each pigment meets there.
+- 2026-12-03: Choose the five inks together against the hero paper and charcoal. Judge each palette by the washes and mixtures visitors draw with it.
+- 2026-12-03: Leave room for several strokes on the hero. Put the inspiration behind an optional corner info button so visitors can discover it while painting.
+- 2026-12-03: Moving ink should read clearly in the foreground on contact, then gradually lose its wet finish as it drifts and sinks.
+- 2026-12-03: The name and controls sit in front of the ink. Keep the letters steady while their shadow shows the space down to the moving colour.
+
+- 2026-12-03: In Experience, keep the full wording, skills and order. Give contributions a comfortable line length and a clear pause between bullets, with more width for text on phones.
+- 2026-12-03: Apply the same reading rhythm to About. Keep the quote prominent, the degree note distinct, and each quick fact close to its label.
+- 2026-12-03: Keep the ink note in Kamlesh’s wording, with grammar edits only. Use one italic paragraph without a heading.
 
 ## Scope: improvise without overreaching
 

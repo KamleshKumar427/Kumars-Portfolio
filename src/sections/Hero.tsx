@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { profile } from '../data/profile'
 import { inkConfig, resolveSwatch } from '../hero/fluid/inkConfig'
 import { clearInk, useActiveInk } from '../hero/fluid/inkSelection'
 // import { FlapBoard } from '../components/FlapBoard'
 import { InkCursor } from '../hero/InkCursor'
+import { InkNote } from '../hero/InkNote'
 import { useIsDark } from '../hooks/useIsDark'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
@@ -12,6 +13,7 @@ const HeroFluid = lazy(() =>
 )
 
 export function Hero() {
+  const nameShadow = useRef<HTMLSpanElement>(null)
   const isDark = useIsDark()
   const reduced = useReducedMotion()
   const [activeId, setActiveId] = useActiveInk()
@@ -25,7 +27,7 @@ export function Hero() {
         <div className="hero-fluid is-fallback" aria-hidden="true" />
       ) : (
         <Suspense fallback={<div className="hero-fluid is-fallback" aria-hidden="true" />}>
-          <HeroFluid color={active.hex} isDark={isDark} />
+          <HeroFluid color={active.hex} isDark={isDark} nameShadow={nameShadow} />
         </Suspense>
       )}
       <div className="hero-frame" aria-hidden="true" />
@@ -40,6 +42,7 @@ export function Hero() {
             {profile.location}
           </span>
           <h1 className="hero-name">
+            <span className="hero-name-shadow" ref={nameShadow} aria-hidden="true">{profile.name}</span>
             Kamlesh <em>Kumar</em>
           </h1>
           <p className="hero-role">{profile.title}</p>
@@ -52,6 +55,8 @@ export function Hero() {
         </div>
 
       </div>
+
+      {!reduced && <InkNote />}
 
       {/* Pinned to the hero, not to the copy: it shares the right rail with the
           ink dock and stays at the bottom while the copy centres. */}

@@ -1,3 +1,5 @@
+import { pigmentOptics } from './pigments'
+
 // GLSL (ES 1.0) shaders for the Stable Fluids solver + the ink-in-water composite.
 // Each pass is a full-screen quad; the base vertex shader precomputes
 // neighbouring texel coordinates for the finite-difference passes.
@@ -70,7 +72,11 @@ export const splatFragment = /* glsl */ `
         * 0.5 * (erfApprox(along / sigma) - erfApprox((along - len) / sigma));
     }
     vec4 base = texture2D(uTarget, vUv);
-    gl_FragColor = vec4(base.rgb + g * color, base.a + g * density);
+    vec4 result = base + g * vec4(color, density);
+    // On the velocity grid, blue records a fresh brush pass. Bound it so
+    // repeatedly crossing one spot cannot prolong the finish indefinitely.
+    if (density == 0.0) result.b = min(result.b, 1.0);
+    gl_FragColor = result;
   }
 `
 
@@ -83,6 +89,7 @@ export const advectionFragment = /* glsl */ `
   varying vec2 vUv;
   uniform sampler2D uVelocity;
   uniform sampler2D uSource;
+  uniform float diffusion;
   uniform sampler2D uCurl;
   uniform vec2 texelSize;
   uniform float dt;
@@ -94,6 +101,15 @@ export const advectionFragment = /* glsl */ `
   void main () {
     vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
     vec4 result = texture2D(uSource, coord);
+    // Exchange a little momentum or dye with the neighbouring fluid.
+    // Using the flow grid here keeps the mixing distance independent of
+    // dye resolution. All four dye channels travel with identical weights.
+    vec2 e = texelSize * 0.8;
+    vec4 neighbours = 0.25 * (texture2D(uSource, coord + vec2(e.x, 0.0))
+                            + texture2D(uSource, coord - vec2(e.x, 0.0))
+                            + texture2D(uSource, coord + vec2(0.0, e.y))
+                            + texture2D(uSource, coord - vec2(0.0, e.y)));
+    result = mix(result, neighbours, 1.0 - exp(-diffusion * dt));
     float decay = 1.0 + dissipation * dt;
     float c = abs(texture2D(uCurl, coord).x);
     float leave = (release + swirlRelease * c / (c + swirlRef)) * dt;
@@ -256,10 +272,9 @@ export const vorticityFragment = /* glsl */ `
     force *= curl * C;
     force.y *= -1.0;
 
-    vec2 velocity = texture2D(uVelocity, vUv).xy;
-    velocity += force * dt;
-    velocity = min(max(velocity, -1000.0), 1000.0);
-    gl_FragColor = vec4(velocity, 0.0, 1.0);
+    vec4 flow = texture2D(uVelocity, vUv);
+    flow.xy = clamp(flow.xy + force * dt, -1000.0, 1000.0);
+    gl_FragColor = flow;
   }
 `
 
@@ -299,9 +314,9 @@ export const gradientSubtractFragment = /* glsl */ `
     float R = texture2D(uPressure, vR).x;
     float T = texture2D(uPressure, vT).x;
     float B = texture2D(uPressure, vB).x;
-    vec2 velocity = texture2D(uVelocity, vUv).xy;
-    velocity.xy -= vec2(R - L, T - B);
-    gl_FragColor = vec4(velocity, 0.0, 1.0);
+    vec4 flow = texture2D(uVelocity, vUv);
+    flow.xy -= vec2(R - L, T - B);
+    gl_FragColor = flow;
   }
 `
 
@@ -349,6 +364,7 @@ export const displayFragment = /* glsl */ `
   precision highp sampler3D;
   varying vec2 vUv;
   uniform sampler2D uDye;
+  uniform sampler2D uVelocity;
   uniform vec3 waterColor;
   uniform float aspectRatio;
   uniform float darkMode;
@@ -378,6 +394,8 @@ export const displayFragment = /* glsl */ `
   uniform float haze;        // how fast sunk ink fades into the water, per hero height
   uniform float sunkCover;   // dark mode: how solid sunk ink looks, vs surface ink
 
+  ${pigmentOptics}
+
   vec3 toLinear (vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
   vec3 toSRGB (vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
 
@@ -395,30 +413,31 @@ export const displayFragment = /* glsl */ `
   // widening it and filling the hero far faster than the ink actually spreads.
   float presence (float a) { return smoothstep(faintInk.x, faintInk.y, a); }
 
+  vec4 surfaceDye (vec2 uv) { return texture2D(uDye, uv) * within(uv, 0.002); }
+  float surfaceDepth (float a) { return inkDepth * min(a, thicknessCap) * presence(a); }
+  float surfaceCover (float a) { return (1.0 - exp(-min(a, thicknessCap) * darkCoverage)) * presence(a); }
   vec3 opticalDepth (vec2 uv) {
-    vec4 d = max(texture2D(uDye, uv), 0.0) * within(uv, 0.002);
-    float cap = d.a > thicknessCap ? thicknessCap / d.a : 1.0;
-    return d.rgb * inkDepth * cap * presence(d.a);
+    vec4 d = surfaceDye(uv);
+    return absorbance(d.rgb) * (surfaceDepth(d.a) / max(d.a, 0.0001));
   }
 
   // Ink as seen on dark water: its own colour, as solid as its thickness.
   vec4 darkInk (vec2 uv) {
-    vec4 d = max(texture2D(uDye, uv), 0.0) * within(uv, 0.002);
-    vec3 ink = d.a > 1e-4 ? exp(-d.rgb / d.a) : vec3(0.0);
-    float cover = (1.0 - exp(-min(d.a, thicknessCap) * darkCoverage)) * presence(d.a);
-    return vec4(ink, cover);
+    vec4 d = surfaceDye(uv);
+    vec3 ink = d.a > 1e-4 ? exp(-absorbance(d.rgb) / d.a) : vec3(0.0);
+    return vec4(ink, surfaceCover(d.a));
   }
 
   // The same two readings for one layer of sunk ink. No faint-ink cutoff: sunk
   // ink is meant to be soft, and it's spread thin across layers. Near the sides
   // it fades out rather than stopping at a line: deep ink that has drifted to
   // the edge of the hero is seen at a slant, and a hard cut showed as a seam.
-  vec4 sunkAt (vec2 uv, float w) { return max(texture(uVolume, vec3(uv, w)), 0.0) * within(uv, 0.03); }
+  vec4 sunkAt (vec2 uv, float w) { return texture(uVolume, vec3(uv, w)) * within(uv, 0.03); }
   vec3 sunkDepth (vec4 d) {
-    return d.rgb * inkDepth * (d.a > thicknessCap ? thicknessCap / d.a : 1.0);
+    return absorbance(d.rgb) * inkDepth * (d.a > thicknessCap ? thicknessCap / d.a : 1.0);
   }
   vec4 sunkInk (vec4 d) {
-    vec3 ink = d.a > 1e-4 ? exp(-d.rgb / d.a) : vec3(0.0);
+    vec3 ink = d.a > 1e-4 ? exp(-absorbance(d.rgb) / d.a) : vec3(0.0);
     return vec4(ink, 1.0 - exp(-min(d.a, thicknessCap) * darkCoverage * sunkCover));
   }
 
@@ -506,6 +525,9 @@ export const displayFragment = /* glsl */ `
 
     vec3 water = toLinear(waterColor);
     vec2 uvInk = vUv + n.xy * refraction;
+    vec4 dye = surfaceDye(uvInk);
+    vec3 absorb = absorbance(dye.rgb) / max(dye.a, 0.0001);
+    vec3 pigment = exp(-absorb);
     vec3 col;
 
     // Sunk ink, read where the view ray crosses each layer (what you see
@@ -555,12 +577,18 @@ export const displayFragment = /* glsl */ `
       // reaches the paper, so even thick ink never throws a black shadow — a
       // dark one a depth away read as a blurry second stroke.
       vec3 paper = water * mix(through, vec3(1.0), shadowFill) * focusLight;
-      col = paper * exp(-viewDepth) * exp(-opticalDepth(uvInk));
+      col = paper * exp(-viewDepth - absorb * surfaceDepth(dye.a));
     } else {
       vec3 paper = water * focusLight + darkGlow * (glowLight(uvX) + sunkGlow);
-      vec4 ink = darkInk(uvInk);
-      col = mix(seen + open * paper, ink.rgb, ink.a);
+      col = mix(seen + open * paper, pigment, surfaceCover(dye.a));
     }
+
+    // Fresh pigment scatters light at the surface. The brush trace travels
+    // and decays with the flow. Only the coloured body of the stroke catches
+    // this light, so it leaves the soft edges and the shadow below alone.
+    float trace = texture2D(uVelocity, uvInk).b;
+    float wet = smoothstep(0.01, 0.22, trace) * smoothstep(0.25, 1.3, dye.a);
+    col = mix(col, min(pigment * 1.22, vec3(1.0)), 0.82 * wet);
 
     // Glint: the light reflecting off the surface toward the viewer. The light
     // sits low enough that a FLAT surface reflects it away from you — only a

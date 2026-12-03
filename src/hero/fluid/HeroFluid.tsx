@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { FluidSim } from './FluidSim'
 import { inkConfig } from './inkConfig'
 import { onInkClear } from './inkSelection'
@@ -9,6 +9,7 @@ type HeroFluidProps = {
   color: string
   /** dark vs light water/glass tint */
   isDark: boolean
+  nameShadow?: RefObject<HTMLSpanElement | null>
 }
 
 /**
@@ -16,7 +17,7 @@ type HeroFluidProps = {
  * and its canvas outlive the component: leaving a page detaches them, the next
  * hero re-attaches them, so painted ink carries across routes.
  */
-export function HeroFluid({ color, isDark }: HeroFluidProps) {
+export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const simRef = useRef<FluidSim | null>(null)
   const colorRef = useRef(color)
@@ -145,16 +146,25 @@ export function HeroFluid({ color, isDark }: HeroFluidProps) {
       const ease = 1 - Math.exp(-elapsed * 4)
       lean.x += (toX - lean.x) * ease
       lean.y += (toY - lean.y) * ease
-      sim.setEye(
-        clamp((midX - rect.left) / rect.width + lean.x, -0.3, 1.3),
-        clamp(1 - (midY - rect.top) / rect.height + lean.y, -0.5, 1.5),
-      )
+      const eyeX = clamp((midX - rect.left) / rect.width + lean.x, -0.3, 1.3)
+      const eyeY = clamp(1 - (midY - rect.top) / rect.height + lean.y, -0.5, 1.5)
+      sim.setEye(eyeX, eyeY)
+      // The lettering stays on the front plane. Its shadow on the ink shifts
+      // away from the same viewpoint that the water uses for refraction.
+      if (nameShadow?.current) {
+        const offset = `${((0.5 - eyeX) * 32).toFixed(1)}px ${((eyeY - 0.5) * 22).toFixed(1)}px`
+        if (offset !== lastOffset) {
+          nameShadow.current.style.translate = offset
+          lastOffset = offset
+        }
+      }
     }
 
     // ── Render loop on the wall clock ──
     // The loop pauses while the hero is off-screen. The time it missed is
     // applied as a single fade when it resumes (the clock is shared across
     // pages), so ink fades with real time and never freezes.
+    let lastOffset = ''
     let raf = 0
     let visible = true
 
@@ -192,7 +202,7 @@ export function HeroFluid({ color, isDark }: HeroFluidProps) {
       // as a blink during a route change. Never disposed — the fluid outlives us.
       simRef.current = null
     }
-  }, [])
+  }, [nameShadow])
 
   return <div ref={containerRef} className={`hero-fluid ${unsupported ? 'is-fallback' : ''}`} />
 }

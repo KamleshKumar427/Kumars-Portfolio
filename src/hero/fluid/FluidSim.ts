@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { pigmentLoad } from './pigments'
 import { inkConfig } from './inkConfig'
 import {
   advectionFragment,
@@ -43,14 +44,11 @@ type Splat = {
   y: number
   dx: number
   dy: number
-  /** the ink's absorbance per unit amount — see setColor */
-  absorb: THREE.Vector3
+  /** the selected pigment load per unit of ink — see setColor */
+  pigment: THREE.Vector3
   /** a tap (round blob) rather than a stroke segment */
   point: boolean
 }
-
-/** sRGB component → linear light (the same curve the display pass inverts). */
-const toLinear = (c: number) => Math.pow(Math.max(c, 0), 2.2)
 
 function detectTier(): PerfTier {
   const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
@@ -86,8 +84,7 @@ export class FluidSim {
   /** Wall-clock end of a running wash in ms, or 0 when none (see clear). */
   private washUntil = 0
   private washLast = 0
-  private activeColor = new THREE.Color(inkConfig.swatches[0].hex)
-  private activeAbsorb = new THREE.Vector3()
+  private activePigment = new THREE.Vector3()
   private waterColor = new THREE.Color(inkConfig.tints.dark.water)
   private glassColor = new THREE.Color(inkConfig.tints.dark.glass)
   /** Where the viewer's eye is over the hero, in uv — see setEye. */
@@ -209,6 +206,7 @@ export class FluidSim {
     this.materials.advection = mat(advectionFragment, {
       uVelocity: { value: null },
       uSource: { value: null },
+      diffusion: { value: 0 },
       uCurl: { value: null },
       dt: { value: 0 },
       dissipation: { value: 0 },
@@ -264,6 +262,7 @@ export class FluidSim {
     })
     this.materials.display = mat(displayFragment, {
       uDye: { value: null },
+      uVelocity: { value: null },
       waterColor: { value: new THREE.Vector3() },
       aspectRatio: { value: 1 },
       darkMode: { value: 1 },
@@ -416,19 +415,7 @@ export class FluidSim {
   }
 
   setColor(hex: string) {
-    // Keep the swatch's own sRGB components. The display pass writes straight
-    // to the canvas with no colour-space conversion, so THREE.Color's default
-    // (convert to linear) would shift every ink away from the swatch it came
-    // from. Reading the hex "as linear" leaves the components untouched.
-    this.activeColor.setStyle(hex, THREE.LinearSRGBColorSpace)
-    // Real dye doesn't paint a colour on top — it absorbs part of the light
-    // passing through it. Store each channel's absorbance, -ln(transmittance),
-    // with the swatch defining what one unit of ink lets through. The dye field
-    // then holds optical depth: thin ink is a pale tint, thick ink is deep, and
-    // overlapping inks ADD absorbance, so red over blue darkens toward violet-
-    // black the way real ink does instead of averaging to a flat purple.
-    const a = (c: number) => -Math.log(Math.max(toLinear(c), 0.004))
-    this.activeAbsorb.set(a(this.activeColor.r), a(this.activeColor.g), a(this.activeColor.b))
+    this.activePigment = pigmentLoad(hex)
   }
 
   setTheme(isDark: boolean) {
@@ -452,7 +439,7 @@ export class FluidSim {
    * seeded bloom — a round drop rather than a length of stroke.
    */
   addSplat(x: number, y: number, dx: number, dy: number, point = false) {
-    this.splatQueue.push({ x, y, dx, dy, absorb: this.activeAbsorb.clone(), point })
+    this.splatQueue.push({ x, y, dx, dy, pigment: this.activePigment.clone(), point })
   }
 
   private renderPass(
@@ -502,7 +489,7 @@ export class FluidSim {
       ;(vMat.uniforms.color.value as THREE.Vector3).set(
         s.dx * ease * this.velocity.read.width * force,
         s.dy * ease * this.velocity.read.height * force,
-        0,
+        s.point ? 0 : 1, // blue carries a local trace of the moving brush
       )
       // The push can be wider than the ink band (radius is a variance, so
       // width x k means radius x k^2). This is how the brush got thinner without
@@ -521,12 +508,13 @@ export class FluidSim {
       dMat.uniforms.point.value.set(s.x, s.y)
       dMat.uniforms.prevPoint.value.set(s.x - s.dx, s.y - s.dy)
       dMat.uniforms.isPoint.value = s.point ? 1 : 0
-      // absorbance x amount, so .rgb / .a stays the ink's own absorbance.
+      // pigment load times amount, so .rgb / .a retains the proportions.
       // A drop (tap / welcome bloom) has its own amount: inkAmount is ink per
       // LENGTH of stroke, which has no meaning for a single round drop.
       const amount = s.point ? inkConfig.dropAmount : inkConfig.inkAmount
-      ;(dMat.uniforms.color.value as THREE.Vector3).copy(s.absorb).multiplyScalar(amount)
-      dMat.uniforms.radius.value = radius
+      ;(dMat.uniforms.color.value as THREE.Vector3).copy(s.pigment).multiplyScalar(amount)
+      // The Gaussian uses squared distance, so scale its variance by width².
+      dMat.uniforms.radius.value = s.point ? radius : radius * inkConfig.strokeWidthScale ** 2
       dMat.uniforms.density.value = amount // .a accumulates ink amount (see displayFragment)
       this.renderPass(dMat, this.dye.write)
       this.dye.swap()
@@ -598,6 +586,7 @@ export class FluidSim {
     advMat.uniforms.uSource.value = this.velocity.read.texture
     advMat.uniforms.uCurl.value = this.curl.texture
     advMat.uniforms.dt.value = clamped
+    advMat.uniforms.diffusion.value = inkConfig.momentumDiffusion
     advMat.uniforms.dissipation.value = inkConfig.velocityDissipation
     advMat.uniforms.release.value = 0
     advMat.uniforms.swirlRelease.value = 0
@@ -647,6 +636,7 @@ export class FluidSim {
     this.setTexel(advMat, this.velocity.read)
     advMat.uniforms.uVelocity.value = this.velocity.read.texture
     advMat.uniforms.uSource.value = this.dye.read.texture
+    advMat.uniforms.diffusion.value = inkConfig.pigmentDiffusion
     advMat.uniforms.dissipation.value = inkConfig.densityDissipation
     // Without the water's layers there is nowhere to sink to: nothing leaves.
     advMat.uniforms.release.value = this.volumeOk ? vol.release : 0
@@ -664,6 +654,7 @@ export class FluidSim {
     const disp = this.materials.display
     this.setTexel(disp, this.dye.read)
     disp.uniforms.uDye.value = this.dye.read.texture
+    disp.uniforms.uVelocity.value = this.velocity.read.texture
     ;(disp.uniforms.waterColor.value as THREE.Vector3).set(
       this.waterColor.r,
       this.waterColor.g,

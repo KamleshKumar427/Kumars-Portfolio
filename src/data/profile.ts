@@ -1,6 +1,7 @@
 export const profile = {
   name: 'Kamlesh Kumar',
   title: 'AI Full-Stack Software Engineer',
+  canvasNote: 'An abstract design for mixing colors under a glassmorphic surface. Pick a few colors and try mixing them to make a third one.',
   tagline:
     'Full-stack engineer on a PCI DSS Level 1 payment gateway, and the only engineer on a live recruitment platform (1,600+ users, 250+ companies). MSc Computer Science, University of Helsinki.',
   summary:

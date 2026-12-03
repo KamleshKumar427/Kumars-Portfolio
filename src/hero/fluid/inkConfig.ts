@@ -9,9 +9,8 @@ export type Swatch = {
   name: string
   /** sRGB hex of the ink released for this swatch — also the swatch's own fill */
   hex: string
-  /** Optional dark-theme variant (the neutral ink flips black → white so it
-   *  never vanishes into dark water). Fill and ink always match. */
-  dark?: { name: string; hex: string }
+  /** Ink for the charcoal canvas. Only a renamed pigment needs a second label. */
+  dark?: { name?: string; hex: string }
 }
 
 export type ThemeTint = {
@@ -41,6 +40,10 @@ export const inkConfig = {
   // less time to wind its head into a curl, while a stroke still visibly
   // flows and drifts while it is being drawn.
   velocityDissipation: 1.7,
+  // Local exchange rates per second. Momentum spreads a little faster than
+  // pigment so adjoining ribbons bend together before their colours merge.
+  momentumDiffusion: 11,
+  pigmentDiffusion: 4,
   // pressureIterations: incompressibility solve quality. More = more "liquid".
   pressureIterations: 24,
   pressure: 0.8,
@@ -53,6 +56,9 @@ export const inkConfig = {
   // with sqrt(splatRadius). 0.11 lays a band about as wide as the old renderer
   // showed — rendered as dye, the soft edge of a wider drop reads as more ink.
   splatRadius: 0.11,
+  // Width of the moving brush relative to a drop. The water still moves
+  // across the full footprint, even where it carries no pigment.
+  strokeWidthScale: 0.85,
   // splatForce: how hard pointer motion pushes the water — roughly how much of
   // the pointer's speed the water under it picks up, x60 events/s. 36 ≈ the
   // water moving at 60% of the pointer, as dragging through real water does.
@@ -226,16 +232,15 @@ export const inkConfig = {
   },
 
   // — The 5 selectable inks —
-  // Picked to read on BOTH waters. The gold is deliberately deep and saturated:
-  // the tan light-mode water shares gold's hue, so a pale gold would vanish.
-  // The neutral flips black → white in dark mode so it never sinks into dark water.
-  // The display pass renders these 1:1, so a swatch's fill IS its ink colour.
+  // The seal sets the red on paper. Ochre and lapis give it a warm and a cool
+  // mixing partner; verdigris sits between them. On charcoal each pigment
+  // lifts in value, and shell white takes the place of soot.
   swatches: [
-    { id: 'beni', name: 'Beni', hex: '#ff1810' }, // the vivid red the sim always showed
-    { id: 'sumi', name: 'Sumi', hex: '#1f1b17', dark: { name: 'Gofun', hex: '#f4eee3' } },
-    { id: 'kin', name: 'Kin', hex: '#d4940a' }, // gold
-    { id: 'rokusho', name: 'Rokushō', hex: '#10a880' }, // verdigris jade
-    { id: 'ruri', name: 'Ruri', hex: '#1f6feb' }, // lapis — the one hue the set lacked
+    { id: 'beni', name: 'Beni', hex: '#b23a2e', dark: { hex: '#ec806c' } },
+    { id: 'sumi', name: 'Sumi', hex: '#343b38', dark: { name: 'Gofun', hex: '#ded8c8' } },
+    { id: 'kin', name: 'Kin', hex: '#ba872b', dark: { hex: '#e8ba69' } },
+    { id: 'rokusho', name: 'Rokushō', hex: '#327968', dark: { hex: '#78bfac' } },
+    { id: 'ruri', name: 'Ruri', hex: '#426397', dark: { hex: '#8ba9dc' } },
   ] as Swatch[],
 } as const
 

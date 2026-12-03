@@ -969,7 +969,7 @@ html.lenis body {
   position: fixed;
   left: 0;
   top: 0;
-  z-index: 8;
+  z-index: 2;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -999,6 +999,10 @@ html.lenis body {
 .hero.ink-cursor-on *,
 .hero.ink-cursor-on .hero-fluid {
   cursor: none;
+}
+.hero.ink-cursor-on :is(button, a),
+.hero.ink-cursor-on :is(button, a) * {
+  cursor: pointer;
 }
 
 .hero-frame {
@@ -1090,6 +1094,33 @@ html.lenis body {
   font-style: normal;
   font-weight: 700;
   color: var(--accent);
+}
+#hero {
+  --letter-shadow: rgb(25 39 32 / 25%);
+  --letter-rim: rgb(255 255 255 / 40%);
+}
+[data-theme='dark'] #hero {
+  --letter-shadow: rgb(37 40 44 / 78%);
+  --letter-rim: rgb(248 238 218 / 25%);
+}
+#hero .hero-name {
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 -0.7px 0 var(--letter-rim);
+}
+.hero-name-shadow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: var(--letter-shadow);
+  text-shadow: none;
+  transform: translate(.055em, .14em);
+  filter: blur(.062em);
+  pointer-events: none;
+  user-select: none;
+}
+#hero :is(.hero-role, .hero-scroll-label) {
+  text-shadow: 1px 5px 5px var(--letter-shadow);
 }
 .hero-role {
   font-size: clamp(1.05rem, 2.2vw, 1.35rem);
@@ -1217,6 +1248,53 @@ html.lenis body {
   }
 }
 
+
+.ink-note {
+  position: absolute;
+  z-index: 5;
+  left: var(--rail);
+  bottom: clamp(16px, 3vh, 28px);
+}
+.ink-note-trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+}
+.ink-note-trigger:hover,
+.ink-note-trigger[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--card);
+}
+.ink-note-panel {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: min(28ch, calc(100vw - 2 * var(--gutter)));
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--separator);
+  background: var(--card);
+  color: var(--text-body);
+  box-shadow: var(--shadow-1);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+@media (max-width: 900px) {
+  .ink-note { left: auto; right: calc(var(--gutter) + 72px); }
+  .ink-note-panel { left: auto; right: 0; }
+}
+@media (max-width: 640px) {
+  .ink-note { right: var(--gutter); }
+  .ink-note-panel { bottom: calc(100% + 16px); }
+}
 
 /* Stays on the right where it has always sat; the prominence comes from the
    label weight and the falling drop below, not from moving it. */
@@ -1819,7 +1897,7 @@ html.lenis body {
 .work-num {
   font-family: var(--font-serif);
   font-weight: 600;
-  font-size: clamp(2.4rem, 4vw, 3.125rem);
+  font-size: clamp(1.875rem, 3vw, 2.375rem);
   line-height: 1;
   color: var(--seal);
 }
@@ -1835,6 +1913,7 @@ html.lenis body {
 }
 .work-body {
   min-width: 0;
+  --point-gap: 1.05rem;
 }
 .work-kicker {
   font-family: var(--font-mono);
@@ -1850,14 +1929,14 @@ html.lenis body {
   font-size: clamp(1.45rem, 2.9vw, 2.1rem);
   line-height: 1.15;
   color: var(--ink);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .work-summary {
   font-size: var(--fs-read-lg);
   line-height: 1.65;
   color: var(--text-body);
   max-width: var(--measure);
-  margin-bottom: 18px;
+  margin-bottom: 26px;
 }
 .work-points {
   display: flex;
@@ -1874,7 +1953,17 @@ html.lenis body {
   max-width: var(--measure);
 }
 .work-body .work-point {
-  max-width: 40em;
+  max-width: var(--measure);
+  gap: 10px;
+  font-size: var(--fs-read-lg);
+  color: var(--text-body);
+}
+.work-body .work-point::before {
+  font-size: var(--fs-label);
+  line-height: calc(var(--fs-read-lg) * 1.6);
+}
+.work-body .rich-strong {
+  font-weight: 600;
 }
 .work-body .tag {
   white-space: nowrap;
@@ -1890,6 +1979,7 @@ html.lenis body {
   margin-bottom: 20px;
 }
 .work-points-wrap .work-points {
+  gap: var(--point-gap);
   margin-bottom: 0;
 }
 .work-more {
@@ -1907,14 +1997,14 @@ html.lenis body {
   overflow: hidden;
 }
 .work-more-inner .work-points {
-  padding-top: 9px;
+  padding-top: var(--point-gap);
 }
 .work-more-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  margin: 4px 0 -6px 26px;
+  margin: 4px 0 -6px 22px;
   padding: 0;
   border: 0;
   background: none;
@@ -1979,6 +2069,12 @@ html.lenis body {
     column-gap: 24px;
     margin-top: 4px;
   }
+}
+@media (max-width: 640px) {
+  /* The arrow sits beside the dates. Only that line needs to reserve its width. */
+  .work-row { padding-inline: 8px; }
+  .work-row-arrow { right: 8px; }
+  .work-id { padding-inline-end: 28px; }
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -3708,21 +3804,22 @@ button.img-slot {
 }
 /* The degrees line: a quieter aside in the quote marks' own serif. */
 .about-quote-note {
-  margin: 14px 0 0;
+  margin: 1rem 0 0;
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.1rem, 2.2vw, 1.4rem);
-  line-height: 1.4;
+  font-size: clamp(var(--fs-read-lg), 1.6vw, 1.2rem);
+  line-height: 1.55;
   color: var(--ink);
   text-wrap: pretty;
 }
 .about-quote {
   margin: 0;
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 500;
-  line-height: 1.34;
-  letter-spacing: -0.02em;
+  max-inline-size: 29em;
+  font-size: clamp(1.3125rem, 2.35vw, 1.75rem);
+  font-weight: 450;
+  line-height: 1.48;
+  letter-spacing: -0.012em;
   color: var(--ink);
   text-wrap: pretty;
 }
@@ -3731,13 +3828,13 @@ button.img-slot {
 .glance {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 40px;
+  column-gap: clamp(20px, 3vw, 32px);
   margin: 0;
 }
 .glance-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   padding: 18px 0;
   border-top: 1px solid var(--line);
 }
@@ -3757,7 +3854,7 @@ button.img-slot {
   gap: 9px;
   margin: 0;
   font-size: var(--fs-read-lg);
-  line-height: 1.45;
+  line-height: 1.55;
   color: var(--ink);
 }
 /* What Kamlesh wants next leads: a strong rule, the label in the seal. */
@@ -3914,8 +4011,8 @@ button.img-slot {
   border-bottom: 1px solid var(--hairline-strong);
 }
 .figures--margin .figure-value {
-  font-size: 1.5rem;
-  line-height: 1.1;
+  font-size: 1.3125rem;
+  line-height: 1.2;
   letter-spacing: -0.025em;
 }
 /* The role's lead figure is set in the seal; the rest stay in ink. */

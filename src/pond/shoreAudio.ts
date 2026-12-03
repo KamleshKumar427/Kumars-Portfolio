@@ -1,5 +1,5 @@
-// One droplet falling into water, trimmed from a CC0 recording by damarlo.
-// https://freesound.org/people/damarlo/sounds/736528/
+// Single impact from “Water Plop - Sound Effect (HD)”, uploaded by Gaming Sound FX.
+// https://www.youtube.com/watch?v=bCPKfDOYyOc
 import dropletUrl from '../assets/pond-droplet.mp3'
 import shoreUrl from '../assets/pebble-shore.mp3'
 import { arrivalAtCenter, shoreSet } from './shoreSet'
