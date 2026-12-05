@@ -26,7 +26,7 @@ export const xstryv: Experience = {
   kicker: 'XSTRYV · HR-Tech Platform',
   title: 'Full-Stack Developer',
   summary:
-    "A startup recruitment platform connecting talent with companies. Joined as the only engineer and **a core team member**, owning the platform end-to-end while it handled real users traffic.",
+    "A startup recruitment platform connecting talent with companies, used by **3,000+** users and **250+** startups. Joined as the only engineer and a core team member, leading the platform’s technical side end-to-end.",
   points: [
     "Built a **multi-user messaging system** between companies and talent, featuring in-chat acceptance/rejection workflows and scheduled Inngest background jobs to deliver **rate-limited email notifications**",
     "**Implemented a self-serve applicant workflow** so companies can independently manage hiring on the platform, with excel data export and bulk in-platform messaging announcements.",

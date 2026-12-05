@@ -127,7 +127,7 @@ export function StartupsPage() {
   useSeo({
     title: 'Startups — Kamlesh Kumar · Founder-Minded Engineer',
     description:
-      'The founder side of Kamlesh Kumar: sole engineer on XSTRYV, a live recruitment platform (1,600+ users, 250+ companies), alum of Helsinki’s Pathways pre-incubator, and Slush volunteer.',
+      'The founder side of Kamlesh Kumar: sole engineer on XSTRYV, a live recruitment platform (3,000+ users and 250+ startups), alum of Helsinki’s Pathways pre-incubator, and Slush volunteer.',
     canonical: 'https://kamleshkumar.eu/startups',
   })
   const isDark = useIsDark()

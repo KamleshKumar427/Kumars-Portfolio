@@ -3,7 +3,7 @@ export const profile = {
   title: 'AI Full-Stack Software Engineer',
   canvasNote: 'An abstract design for mixing colors under a glassmorphic surface. Pick a few colors and try mixing them to make a third one.',
   tagline:
-    'Full-stack engineer on a PCI DSS Level 1 payment gateway, and the only engineer on a live recruitment platform (1,600+ users, 250+ companies). MSc Computer Science, University of Helsinki.',
+    'Full-stack engineer on a PCI DSS Level 1 payment gateway, and the only engineer on a live recruitment platform (3,000+ users and 250+ startups). MSc Computer Science, University of Helsinki.',
   summary:
     'AI full-stack engineer with experience owning production systems end to end. I take on the work most people would rather not touch — payment routing, PCI-compliant APIs, database internals — and I see it through: from a fintech gateway moving tens of millions of euros to a recruitment platform I ran as its only engineer.',
   /** The only place on the site that speaks in the first person, and it stays
@@ -51,7 +51,7 @@ export const profile = {
   },
   metrics: [
     { value: 'PCI DSS L1', label: 'payment gateway' },
-    { value: '1,600+', label: 'xstryv users' },
+    { value: '3,000+', label: 'xstryv users' },
     { value: '4.9/5', label: 'msc · helsinki' },
   ],
 } as const
