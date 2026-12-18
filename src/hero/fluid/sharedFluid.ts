@@ -13,7 +13,7 @@ export type SharedFluid = {
   canvas: HTMLCanvasElement
   /** null when the device lacks float render targets → CSS fallback */
   sim: FluidSim | null
-  /** the two welcome blooms are added once per visit, not per page change */
+  /** the opening ink is added once per visit, not per page change */
   seeded: boolean
   /** performance.now() of the last step — lets the ink fade on real time */
   clock: number | null

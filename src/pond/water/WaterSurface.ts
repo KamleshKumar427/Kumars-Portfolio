@@ -3,11 +3,13 @@ import graniteUrl from '../../assets/granite-bed.webp'
 import nightPinesUrl from '../../assets/night-pines.webp'
 import { waterBed } from './waterBed'
 import { surfWaves } from './surfWaves'
+import { koiConfig } from '../koiConfig'
 
 // Both maps cover a margin outside the screen. A ray through the edge of
 // the surface can see a patch of the bed beyond the viewport.
 const MARGIN = 0.74
 const MAX_WAKES = 12
+const MAX_FISH = koiConfig.fishCount
 const WAKE_SECONDS = 2.25
 const RAYS_X = 320
 const RAYS_Y = 240
@@ -23,9 +25,11 @@ const flatVertex = /* glsl */ `
 const normalsFragment = /* glsl */ `
   varying vec2 coord;
   uniform vec2 extent;
-  uniform sampler2D velocity, previousSurface;
-  uniform vec2 velocityTexel;
-  uniform float dt, retention;
+  uniform sampler2D previousSurface;
+  uniform vec2 cell;
+  uniform float waveStep, retention;
+  uniform int kickCount;
+  uniform vec3 kicks[${MAX_FISH}];
   uniform float aspect, time;
   uniform bool night;
   uniform int wakeCount;
@@ -35,26 +39,11 @@ const normalsFragment = /* glsl */ `
   void main() {
     vec2 screen = vec2(aspect, 1.0);
     vec2 position = (coord - 0.5) * extent + 0.5 * screen;
-    vec2 uv = position / screen;
-    // Follow the same velocity field as the dye. Convert grid texels/second
-    // to hero heights/second so a sideways stroke works in portrait too.
-    vec2 flow = texture2D(velocity, uv).xy * velocityTexel * screen;
-    float outside = length((uv - clamp(uv, 0.0, 1.0)) * screen);
-    flow *= (1.0 - smoothstep(0.0, 0.045, outside)) / sqrt(1.0 + dot(flow,flow) / 0.25);
-    vec2 travel = dt * flow;
-    // The portrait brush pushes a narrower, slower current. Give its ripple
-    // displacement more weight so the wake is visible beside a fingertip.
     float landscape = smoothstep(0.45, 1.15, aspect);
-    vec2 drift = mix(2.1, 0.85, landscape) * travel;
-    if (retention > 0.0) {
-      // Backtrace last frame's displacement. The wake turns with the current
-      // and gradually relaxes as the brush slows or reverses.
-      drift += retention * texture2D(previousSurface, coord - travel / extent).zw;
-    }
-    Swell breaker = incomingSwell(position - drift, aspect, time);
+    Swell breaker = incomingSwell(position, aspect, time);
     // The ripples ride forward under a crest and ease back in its trough,
     // with a small net drift. Their light moves over the fixed lake bed.
-    vec2 ripplePosition = position - drift + mix(0.008,0.034,breaker.strength)*sin(breaker.phase)*breaker.gradient
+    vec2 ripplePosition = position + mix(0.008,0.034,breaker.strength)*sin(breaker.phase)*breaker.gradient
                         - 0.015*time*normalize(vec2(aspect,-1.0));
     float scale = mix(1.55, 1.0, landscape);
     mat2 direction = mat2(0.866, 0.5, -0.5, 0.866);
@@ -75,10 +64,9 @@ const normalsFragment = /* glsl */ `
            * cos(dot(p,b) + 1.7*sin(side) + time*0.94);
     slope += 0.0011 * (c + 1.9*longWave*cos(swell))
            * cos(dot(p,c) + 1.9*sin(swell) + time*1.03);
-    slope = slope * direction * 0.36 + 0.85 * drift;
+    slope = slope * direction * 0.36;
     if (night) {
-      // Long, low wind ripples break up the reflected branches. They travel
-      // with the brush through the same displacement field as the day waves.
+      // Long, low wind ripples break up the reflected branches.
       vec2 q = ripplePosition * scale;
       float wind = dot(q, vec2(11.0, 126.0)) + 2.4*sin(8.0*q.x - time*0.36) - time*1.1;
       float capillary = dot(q, vec2(-16.0, 198.0)) + 1.9*sin(10.0*q.x + 3.8*q.y) - time*1.45;
@@ -104,7 +92,35 @@ const normalsFragment = /* glsl */ `
       float ripple = 0.16 * smoothstep(0.0, 0.08, wake.z) * envelope * sin(155.0*front);
       slope += offset / max(r, 0.001) * ripple;
     }
-    gl_FragColor = vec4(slope, drift);
+    // The two spare channels carry height and vertical velocity. Exchange
+    // height with neighbours so the wake keeps moving after the fish turns.
+    vec2 h = vec2(0.0);
+    if (retention > 0.0) {
+      h = texture2D(previousSurface, coord).zw;
+      float l = texture2D(previousSurface, coord - vec2(cell.x,0)).z;
+      float r = texture2D(previousSurface, coord + vec2(cell.x,0)).z;
+      float b = texture2D(previousSurface, coord - vec2(0,cell.y)).z;
+      float t = texture2D(previousSurface, coord + vec2(0,cell.y)).z;
+      float force = l+r+b+t - 4.0*h.x;
+      // The tail pushes down a small patch and lifts the surrounding rim.
+      // Their integrals cancel, keeping the average water level steady.
+      float radius = 0.024 / scale;
+      float cells = radius / (cell.y * extent.y);
+      float gain = 1.15 / max(4.0, cells*cells);
+      for (int i=0; i<${MAX_FISH}; ++i) {
+        if (i >= kickCount) break;
+        vec2 d = (position - kicks[i].xy * screen) / radius;
+        float d2 = dot(d,d);
+        force -= kicks[i].z * gain * (1.0-d2) * exp(-d2);
+      }
+      h.y += waveStep * force;
+      h.x += waveStep * h.y;
+      h *= retention;
+      vec2 wake = 0.5 * vec2(r-l,t-b);
+      // Soften the steepest slopes when several koi feed together.
+      slope += wake * inversesqrt(1.0 + 44.0*dot(wake,wake));
+    }
+    gl_FragColor = vec4(slope, h);
   }
 `
 
@@ -169,7 +185,7 @@ export class WaterSurface {
   })
   private normals = target(THREE.HalfFloatType)
   private nextNormals = target(THREE.HalfFloatType)
-  private lastFrame = 0
+  private hasHistory = false
   private light = target(THREE.UnsignedByteType)
   private camera = new THREE.Camera()
   private scene = new THREE.Scene()
@@ -180,8 +196,10 @@ export class WaterSurface {
     vertexShader: flatVertex, fragmentShader: normalsFragment,
     uniforms: {
       extent: { value: this.extent }, aspect: { value: 1 }, time: { value: 0 }, night: { value: false },
-      velocity: { value: null }, previousSurface: { value: null },
-      velocityTexel: { value: new THREE.Vector2() }, dt: { value: 0 }, retention: { value: 0 },
+      previousSurface: { value: null }, cell: { value: new THREE.Vector2() },
+      waveStep: { value: 0 }, retention: { value: 0 },
+      kickCount: { value: 0 },
+      kicks: { value: Array.from({ length: MAX_FISH }, () => new THREE.Vector3()) },
       wakeCount: { value: 0 },
       wakes: { value: Array.from({ length: MAX_WAKES }, () => new THREE.Vector3()) },
     },
@@ -212,10 +230,17 @@ export class WaterSurface {
     const ratio = this.extent.x / this.extent.y
     const h = Math.min(600, Math.ceil(height * 0.72), Math.round(960 / ratio))
     this.light.setSize(Math.round(h * ratio), h)
-    this.normals.setSize(Math.ceil(h * ratio / 2), Math.ceil(h / 2))
+    this.normals.setSize(Math.ceil(h * ratio * 0.7), Math.ceil(h * 0.7))
     this.nextNormals.setSize(this.normals.width, this.normals.height)
-    this.lastFrame = 0
+    this.waveMaterial.uniforms.cell.value.set(1 / this.normals.width, 1 / this.normals.height)
+    this.hasHistory = false
     this.lightMaterial.uniforms.spotSize.value = SPOT_WIDTH * Math.sqrt(this.light.width*h / (RAYS_X*RAYS_Y))
+  }
+
+  kick(x: number, y: number, strength: number) {
+    const waves = this.waveMaterial.uniforms
+    if (waves.kickCount.value >= MAX_FISH) return
+    waves.kicks.value[waves.kickCount.value++].set(x, y, strength)
   }
 
   tap(x: number, y: number) {
@@ -224,7 +249,7 @@ export class WaterSurface {
   }
 
   render(
-    renderer: THREE.WebGLRenderer, display: THREE.ShaderMaterial, velocity: THREE.WebGLRenderTarget | null,
+    renderer: THREE.WebGLRenderer, display: THREE.ShaderMaterial,
     dt: number, depth: number, keyLight: THREE.Vector3,
   ) {
     const now = performance.now()
@@ -232,12 +257,11 @@ export class WaterSurface {
     while (this.wakes.length && now - this.wakes[0].start > WAKE_SECONDS * 1000) this.wakes.shift()
     const waves = this.waveMaterial.uniforms
     waves.night.value = night
-    waves.velocity.value = velocity?.texture ?? null
-    waves.velocityTexel.value.set(velocity ? 1 / velocity.width : 0, velocity ? 1 / velocity.height : 0)
     waves.previousSurface.value = this.normals.texture
-    waves.dt.value = dt
-    waves.retention.value = velocity && this.lastFrame ? Math.exp(-3.2 * (now - this.lastFrame) / 1000) : 0
-    this.lastFrame = now
+    // Advance at 0.12 screen heights/sec. Stay below the 2D stability
+    // limit of 1/sqrt(2) grid cells per step, even on a slow frame.
+    waves.waveStep.value = Math.min(0.66, dt * 0.12 * this.normals.height / this.extent.y)
+    waves.retention.value = this.hasHistory && dt < 0.25 ? Math.exp(-1.55 * dt) : 0
     waves.time.value = (now - this.start) / 1000
     display.uniforms.waveTime.value = waves.time.value
     waves.wakeCount.value = this.wakes.length
@@ -248,6 +272,8 @@ export class WaterSurface {
     this.grid.visible = false
     renderer.setRenderTarget(this.nextNormals)
     renderer.render(this.scene, this.camera)
+    waves.kickCount.value = 0
+    this.hasHistory = true
     const previous = this.normals
     this.normals = this.nextNormals
     this.nextNormals = previous

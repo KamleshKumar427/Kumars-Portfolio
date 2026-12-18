@@ -51,6 +51,8 @@ When these pull in different directions, the visitor wins: clarity first, then c
 - 2026-12-03: In Experience, keep the full wording, skills and order. Give contributions a comfortable line length and a clear pause between bullets, with more width for text on phones.
 - 2026-12-03: Apply the same reading rhythm to About. Keep the quote prominent, the degree note distinct, and each quick fact close to its label.
 - 2026-12-03: Keep the ink note in Kamlesh’s wording, with grammar edits only. Use one italic paragraph without a heading.
+- 2026-12-18: Keep the five ink hues. The opening wave and fresh brush strokes should look bright in both themes and fade gradually as the colour sinks.
+- 2026-12-18: Keep the night pond’s original water and pine reflection in place. Leave out moving moonlight and light the koi directly so their markings stay visible.
 
 ## Scope: improvise without overreaching
 

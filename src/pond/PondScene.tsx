@@ -32,6 +32,7 @@ const dummy = new THREE.Object3D()
 const tmpColor = new THREE.Color()
 const pelletTones = ['#c2834c', '#a4643e', '#d7ab70', '#bc7650']
 const impactPoint = new THREE.Vector3()
+const tailPoint = new THREE.Vector3()
 const tapPosition = new THREE.Vector2()
 const feedRay = new THREE.Raycaster()
 const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02)
@@ -183,17 +184,33 @@ export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpa
       for (let i = 0; i < boids.length; i++) {
         const b = boids[i]
         const speed = b.vel.length()
-        const heading = Math.atan2(b.vel.x, b.vel.z)
+        // The nose leads a turn, the spine follows. Wrap across +/- pi so a
+        // small course correction never spins the fish all the way around.
+        const deltaHeading = Math.atan2(b.vel.x, b.vel.z) - b.heading
+        const turn = Math.atan2(Math.sin(deltaHeading), Math.cos(deltaHeading))
+        b.heading += turn * (1 - Math.exp(-dt * 8))
+        const curve = 0.32 * Math.tanh(2.2 * turn)
         const variety = koiVarieties[i % koiVarieties.length]
         const size = cfg.fishScale * b.size * variety.length * THREE.MathUtils.clamp(viewport.width / 5, 0.77, 1)
         const thrust = Math.min(speed / cfg.swimSpeed, 1.75)
         b.phase += dt * (2.8 + 2.4 * thrust) * (reduced ? 0.50 : 1)
-        school.swim.setXY(i, b.phase, 0.065 + 0.12 * thrust)
+        const amplitude = 0.065 + 0.12 * thrust
+        school.swim.setXYZ(i, b.phase, amplitude, curve)
         dummy.position.set(b.pos.x, -0.15 + 0.035 * Math.sin(t * 0.9 + b.bobPhase), b.pos.z)
-        dummy.rotation.set(0, heading, Math.sin(b.phase) * 0.028)
+        dummy.rotation.set(0, b.heading, Math.sin(b.phase) * 0.028 - 0.42 * curve, 'YXZ')
         dummy.scale.set(size * variety.girth, size, size)
         dummy.updateMatrix()
         fish.setMatrixAt(i, dummy.matrix)
+        if (surfaceRef.current) {
+          // Project the centre of the moving fan, using the same travelling
+          // bend as the skin. A hard kick displaces more water than a glide.
+          const z = -0.74
+          const beat = b.phase + 4.4 * z
+          const offset = ((0.35 - z) / 1.25) ** 2 * (amplitude * Math.sin(beat) + curve)
+          tailPoint.set(offset, 0, z).applyMatrix4(dummy.matrix).project(state.camera)
+          const strength = thrust * (0.45 + 0.55 * Math.cos(beat) ** 2)
+          surfaceRef.current.kick((1 + tailPoint.x) / 2, (1 + tailPoint.y) / 2, strength)
+        }
       }
       school.swim.needsUpdate = true
       fish.instanceMatrix.needsUpdate = true
@@ -273,8 +290,8 @@ export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpa
     <>
       <fog attach="fog" args={[cfg.palette.sky, 16, 36]} />
       <ambientLight layers-mask={3} intensity={dark ? 0.37 : 0.7} color="#dff2f6" />
-      <directionalLight layers-mask={3} position={[6, 11, 5]} intensity={dark ? 0.57 : 1.5} color={dark ? '#c3d3e5' : cfg.palette.light} />
-      <directionalLight layers-mask={3} position={[-6, 5, -5]} intensity={dark ? 0.16 : 0.4} color="#bfe6f0" />
+      <directionalLight layers-mask={3} position={[6, 11, dark ? -5 : 5]} intensity={dark ? 1.56 : 1.5} color={dark ? '#fff1db' : cfg.palette.light} />
+      <directionalLight layers-mask={3} position={[-6, 5, -5]} intensity={dark ? 0.58 : 0.4} color="#bfe6f0" />
       <hemisphereLight layers-mask={3} args={['#dff4fb', cfg.palette.bank, dark ? 0.23 : 0.6]} />
 
       {/* Inline golden-hour environment → wet, realistic reflections on the koi

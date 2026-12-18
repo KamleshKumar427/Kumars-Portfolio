@@ -66,7 +66,7 @@ export function PondWater({ epoch, dark, surfaceRef }: Props) {
     u.darkMode.value = dark ? 1 : 0
     u.glint.value = dark ? inkConfig.surface.glint.dark : inkConfig.surface.glint.light
     u.glintColor.value.set(dark ? inkConfig.tints.dark.glass : inkConfig.tints.light.glass)
-    water.render(gl, material, null, dt, u.floorDepth.value, u.keyLight.value)
+    water.render(gl, material, dt, u.floorDepth.value, u.keyLight.value)
     gl.setRenderTarget(previousTarget)
     gl.setClearColor(clearColor, alpha)
   })

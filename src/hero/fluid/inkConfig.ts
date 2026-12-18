@@ -43,7 +43,7 @@ export const inkConfig = {
   // Local exchange rates per second. Momentum spreads a little faster than
   // pigment so adjoining ribbons bend together before their colours merge.
   momentumDiffusion: 11,
-  pigmentDiffusion: 4,
+  pigmentDiffusion: 1.35,
   // pressureIterations: incompressibility solve quality. More = more "liquid".
   pressureIterations: 24,
   pressure: 0.8,

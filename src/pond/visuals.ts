@@ -104,7 +104,7 @@ export function createSchool(count: number) {
   }
   const features = varieties.flatMap(v => [coats[v.coat], v.fins])
   geometry.setAttribute('features', new THREE.InstancedBufferAttribute(new Float32Array(features), 2))
-  const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage)
+  const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('swim', swim)
 
   const material = new THREE.MeshStandardMaterial({
@@ -115,7 +115,8 @@ export function createSchool(count: number) {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `
       #include <common>
       attribute float bodyPart;
-      attribute vec2 swim, features;
+      attribute vec3 swim; // phase, amplitude, bend into a turn
+      attribute vec2 features;
       attribute vec3 groundColor, patchColor, accentColor;
       varying vec3 skin;
       flat varying vec3 ground, markings, accent;
@@ -125,8 +126,9 @@ export function createSchool(count: number) {
       #include <beginnormal_vertex>
       float tail = clamp((0.35-position.z)/1.25, 0.0, 1.0);
       float phase = swim.x + 4.4*position.z;
-      float bend = swim.y*tail*tail*sin(phase);
-      float slope = swim.y*tail*(4.4*tail*cos(phase) - 1.6*sin(phase));
+      float swing = swim.y*sin(phase) + swim.z;
+      float bend = tail*tail*swing;
+      float slope = tail*(4.4*tail*swim.y*cos(phase) - 1.6*swing);
       objectNormal.z -= objectNormal.x*slope;
     `).replace('#include <begin_vertex>', `
       #include <begin_vertex>
@@ -139,9 +141,20 @@ export function createSchool(count: number) {
         transformed.x *= 1.0 + (finSpan-1.0)*uv.y;
         transformed.z += min(0.0,position.z+0.49)*(finSpan-1.0);
         if (position.z < -0.43) transformed.x += position.y*(0.40+0.25*sin(phase))*uv.y;
-        else transformed.y += 0.026*sin(swim.x+2.0*uv.x)*uv.y*smoothstep(0.085,0.14,abs(position.x));
+        else {
+          // Only the paired fins paddle. Their roots stay on the body.
+          float tip = uv.y*smoothstep(0.085,0.14,abs(position.x));
+          float stroke = swim.x + 1.3*uv.x + 0.65*sign(position.x);
+          transformed.y += 0.034*sin(stroke)*tip;
+          transformed.z += (0.045*cos(stroke) - 0.14*sign(position.x)*swim.z)*tip;
+        }
       }
       transformed.x += bend;
+    `).replace('#include <project_vertex>', `
+      #include <project_vertex>
+      // Stagger the school's depth bands when they cross at a meal. Preserve
+      // each fish's own depth ordering and its projected feeding position.
+      gl_Position.z = mix(gl_Position.w, gl_Position.z, pow(0.82, float(gl_InstanceID)));
     `)
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
@@ -176,7 +189,7 @@ export function createSchool(count: number) {
       rows.y += 0.5*mod(floor(rows.x),2.0);
       float rim = smoothstep(0.34,0.53,length(fract(rows)-0.5));
       float detail = (1.0-smoothstep(0.30,0.42,skin.z))*(1.0-smoothstep(0.22,0.75,fwidth(p.x)*35.0));
-      pigment *= 1.0-detail*rim*(coat == ${coats.netted}.0 ? 0.52 : 0.15);
+      pigment *= 1.0-detail*rim*(coat == ${coats.netted}.0 ? 0.52 : 0.23);
       float gill = (1.0-smoothstep(0.0,0.014,abs(skin.z-(0.31+1.8*skin.y*skin.y))))*smoothstep(0.10,0.15,abs(skin.x));
       pigment *= 1.0-0.23*gill;
       if (part == 1.0) {

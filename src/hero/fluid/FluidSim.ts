@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { pigmentLoad } from './pigments'
-import { inkConfig } from './inkConfig'
+import { inkConfig, resolveSwatch } from './inkConfig'
+import { marbleFragment } from './marble'
 import {
   advectionFragment,
   baseVertex,
@@ -12,6 +13,7 @@ import {
   layerCopyFragment,
   pressureFragment,
   splatFragment,
+  shadowFragment,
   volumeFragment,
   vorticityFragment,
 } from './shaders'
@@ -71,6 +73,7 @@ export class FluidSim {
 
   private velocity!: DoubleFBO
   private dye!: DoubleFBO
+  private shadow = this.makeRT(1, 1)
   private divergence!: THREE.WebGLRenderTarget
   private curl!: THREE.WebGLRenderTarget
   private pressure!: DoubleFBO
@@ -81,6 +84,7 @@ export class FluidSim {
 
   private materials: Record<string, THREE.ShaderMaterial> = {}
   private splatQueue: Splat[] = []
+  private openingUntil = 0
   /** Wall-clock end of a running wash in ms, or 0 when none (see clear). */
   private washUntil = 0
   private washLast = 0
@@ -260,6 +264,11 @@ export class FluidSim {
       uTexture: { value: null },
       value: { value: inkConfig.pressure },
     })
+    this.materials.shadow = mat(shadowFragment, {
+      uDye: { value: null },
+      spread: { value: new THREE.Vector2() },
+      thicknessCap: { value: inkConfig.thicknessCap },
+    })
     this.materials.display = mat(displayFragment, {
       uDye: { value: null },
       uVelocity: { value: null },
@@ -269,7 +278,7 @@ export class FluidSim {
       inkDepth: { value: inkConfig.inkDepth },
       thicknessCap: { value: inkConfig.thicknessCap },
       faintInk: { value: new THREE.Vector2() },
-      shadowBlur: { value: inkConfig.shadow.blur * inkConfig.depth.floor },
+      uShadow: { value: this.shadow.texture },
       shadowStrength: { value: inkConfig.shadow.strength },
       shadowNeutral: { value: inkConfig.shadow.neutral },
       shadowFill: { value: inkConfig.shadow.fill },
@@ -342,6 +351,7 @@ export class FluidSim {
     }
     this.velocity = this.makeDoubleFBO(simW, simH)
     this.dye = this.makeDoubleFBO(dyeW, dyeH)
+    this.shadow.setSize(simW, simH)
     this.divergence = this.makeRT(simW, simH)
     this.curl = this.makeRT(simW, simH)
     this.pressure = this.makeDoubleFBO(simW, simH)
@@ -369,6 +379,43 @@ export class FluidSim {
     if (prev.dye) this.copyInto(prev.dye.read, this.dye.read)
     if (prev.volume && this.volumeOk) this.copyVolume(prev.volume.read, this.volume.read, 1)
     this.disposeSet(prev)
+  }
+
+  /** Paint directly into the two initial fields. From here on the opening
+   * ink is just another stroke, including when mixed, cleared or resized. */
+  marble(isDark: boolean, below: number | null) {
+    const aspect = this.width / this.height
+    const center = new THREE.Vector2(0.64, 0.5)
+    let span = Math.min(0.24 * aspect, 0.47)
+    if (below !== null) {
+      const dock = this.width <= inkConfig.compact.maxWidth ? 90 : 30
+      const gap = Math.max(0, this.height - below - dock)
+      if (gap < 110) return
+      center.set(0.51, (dock + 0.48 * gap) / this.height)
+      span = Math.min(0.44 * this.width, 0.57 * gap) / this.height
+    }
+    const [red, , gold, jade, lapis] = inkConfig.swatches.map(s => pigmentLoad(resolveSwatch(s, isDark).hex))
+    const m = new THREE.ShaderMaterial({
+      vertexShader: baseVertex,
+      fragmentShader: marbleFragment,
+      uniforms: {
+        center: { value: center },
+        tilt: { value: below === null ? 0.57 : 0.19 },
+        scale: { value: new THREE.Vector2(aspect / span, 1 / span) },
+        flow: { value: 0 },
+        lapis: { value: lapis },
+        jade: { value: jade },
+        gold: { value: gold },
+        red: { value: red },
+      },
+      depthTest: false,
+      depthWrite: false,
+    })
+    this.renderPass(m, this.dye.read)
+    m.uniforms.flow.value = this.velocity.read.height * span
+    this.renderPass(m, this.velocity.read)
+    m.dispose()
+    this.openingUntil = performance.now() + 5000
   }
 
   private clearTarget(target: THREE.WebGLRenderTarget) {
@@ -439,6 +486,7 @@ export class FluidSim {
    * seeded bloom — a round drop rather than a length of stroke.
    */
   addSplat(x: number, y: number, dx: number, dy: number, point = false) {
+    this.openingUntil = 0
     this.splatQueue.push({ x, y, dx, dy, pigment: this.activePigment.clone(), point })
   }
 
@@ -529,7 +577,10 @@ export class FluidSim {
     // hero would stay frozen even after it gets a proper size.
     if (!this.supported || !this.dye) return
     if (this.washUntil) this.wash()
-    const clamped = Math.min(dt, 0.016666)
+    // Let visitors see the fine marbling before it disperses. Touching the
+    // water hands the brush the full flow immediately.
+    const opening = THREE.MathUtils.smoothstep(this.openingUntil - performance.now(), 0, 2000)
+    const clamped = Math.min(dt, 0.016666) * (1 - 0.72 * opening)
 
     // Curl
     const curlMat = this.materials.curl
@@ -673,7 +724,11 @@ export class FluidSim {
     u.floorDepth.value = floor
     ;(u.eye.value as THREE.Vector3).set(this.eye.x, this.eye.y, depth.eyeHeight)
     // The further the shadow falls, the softer it lands.
-    u.shadowBlur.value = inkConfig.shadow.blur * floor
+    const blur = this.materials.shadow
+    const spread = inkConfig.shadow.blur * floor * (u.darkMode.value ? 1.65 : 1.2)
+    blur.uniforms.uDye.value = this.dye.read.texture
+    blur.uniforms.spread.value.set(spread / u.aspectRatio.value, spread)
+    this.renderPass(blur, this.shadow)
     u.uVolume.value = this.volume.read.texture
     // haze is the share of contrast lost by ink lying on the paper.
     u.haze.value = -Math.log(1 - Math.min(inkConfig.volume.haze, 0.99)) / floor
@@ -720,6 +775,7 @@ export class FluidSim {
    */
   clear() {
     if (!this.supported || !this.dye) return
+    this.openingUntil = 0
     const now = performance.now()
     this.washUntil = now + WASH_SECONDS * 1000
     this.washLast = now
@@ -802,6 +858,7 @@ export class FluidSim {
 
   dispose() {
     this.disposeTargets()
+    this.shadow.dispose()
     Object.values(this.materials).forEach((m) => m.dispose())
     this.quad.geometry.dispose()
     this.renderer.dispose()

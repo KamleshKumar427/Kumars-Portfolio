@@ -54,7 +54,24 @@ export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
 
     const sizeToContainer = () => {
       const rect = container.getBoundingClientRect()
+      if (rect.width < 2 || rect.height < 2) return
       sim.resize(rect.width, rect.height)
+      // Only once, even if the visitor clears the ink or changes pages.
+      if (shared.seeded) return
+      shared.seeded = true
+      const name = nameShadow?.current
+      if (name) {
+        // A one-line name can reach well into the right half on tablets.
+        // Use the actual line wrap and space below the role for this first mark.
+        const compact = rect.width <= inkConfig.compact.maxWidth
+        const singleLine = name.offsetHeight < 1.5 * parseFloat(getComputedStyle(name).lineHeight)
+        const copy = name.closest<HTMLElement>('.hero-id')
+        const copyBottom = copy ? copy.offsetTop + copy.offsetHeight : rect.height * 0.6
+        sim.marble(isDarkRef.current, compact || singleLine ? copyBottom : null)
+      } else {
+        sim.addSplat(0.35, 0.55, 0.0, 0.002, true)
+        sim.addSplat(0.62, 0.42, -0.002, 0.0, true)
+      }
     }
     sizeToContainer()
 
@@ -117,14 +134,6 @@ export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
     container.addEventListener('pointermove', onPointerMove)
     container.addEventListener('pointerdown', onPointerDown)
     container.addEventListener('pointerleave', onPointerLeave)
-
-    // Seed a couple of soft blooms so the surface isn't empty — once per visit,
-    // not every time you move between pages.
-    if (!shared.seeded) {
-      shared.seeded = true
-      sim.addSplat(0.35, 0.55, 0.0, 0.002, true)
-      sim.addSplat(0.62, 0.42, -0.002, 0.0, true)
-    }
 
     // ── The eye the water is seen from ──
     // The viewer sits over the middle of the viewport, so as the hero scrolls
@@ -204,5 +213,5 @@ export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
     }
   }, [nameShadow])
 
-  return <div ref={containerRef} className={`hero-fluid ${unsupported ? 'is-fallback' : ''}`} />
+  return <div ref={containerRef} className={`hero-fluid ${unsupported ? 'is-fallback is-still' : ''}`} />
 }

@@ -21,6 +21,7 @@ import type { KoiConfig } from './koiConfig'
 export type Boid = {
   pos: THREE.Vector3
   vel: THREE.Vector3
+  heading: number
   maxSpeed: number
   phase: number
   bobPhase: number
@@ -75,6 +76,7 @@ export function createBoids(cfg: KoiConfig): Boid[] {
     const start = openingSchool[i % openingSchool.length]
     boids.push({
       pos: new THREE.Vector3(start.x * cfg.swimHalfWidth, 0, start.z * cfg.swimHalfDepth),
+      heading: start.heading,
       vel: new THREE.Vector3(Math.sin(start.heading), 0, Math.cos(start.heading)).multiplyScalar(
         cfg.swimSpeed * 0.5,
       ),

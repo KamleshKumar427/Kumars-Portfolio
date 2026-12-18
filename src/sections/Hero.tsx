@@ -24,7 +24,7 @@ export function Hero() {
     <section id="hero" className="hero">
       {!reduced && <InkCursor />}
       {reduced ? (
-        <div className="hero-fluid is-fallback" aria-hidden="true" />
+        <div className="hero-fluid is-fallback is-still" aria-hidden="true" />
       ) : (
         <Suspense fallback={<div className="hero-fluid is-fallback" aria-hidden="true" />}>
           <HeroFluid color={active.hex} isDark={isDark} nameShadow={nameShadow} />

@@ -61,7 +61,7 @@ export const pondFragment = /* glsl */ `
     float mineral = dot(texture2D(graniteBed, uv, 0.2 + 0.7*channel).rgb, vec3(0.30, 0.58, 0.12));
     mineral = mix(0.64, mineral, bedDetail);
     vec3 stone = mix(vec3(0.44,0.45,0.42), vec3(0.99,0.975,0.90), smoothstep(0.26,0.79,mineral));
-    vec3 scattered = mix(vec3(0.79,0.85,0.80), vec3(0.48,0.69,0.69), channel);
+    vec3 scattered = mix(vec3(0.63,0.80,0.74), vec3(0.15,0.47,0.50), channel);
 
     float diffuse = hit.shadeOnBed;
     float sheen = 0.0;
@@ -92,8 +92,8 @@ export const pondFragment = /* glsl */ `
     // Broad areas of open sky break up the highlights along the ledge.
     float sun = smoothstep(-0.8, 0.8, sin(9.0*uv.y - 3.0*uv.x) + 0.55*sin(14.0*uv.x + 3.0*uv.y));
     focused *= mix(0.32, 1.0, sun) * mix(1.0, 0.48, channel);
-    vec3 litBed = toLinear(stone) * diffuse * (0.97 + focused * 0.82) + sheen;
-    vec3 transmission = exp(-vec3(0.32, 0.19, 0.16) * column / viewCosine);
+    vec3 litBed = toLinear(stone) * diffuse * (0.78 + focused * 0.91) + sheen;
+    vec3 transmission = exp(-vec3(0.56, 0.31, 0.26) * column / viewCosine);
     return mix(toLinear(scattered), litBed, transmission);
   }
 
@@ -103,7 +103,6 @@ export const pondFragment = /* glsl */ `
     vec2 surfaceUV = (vUv - 0.5) * asp / waterExtent + 0.5;
     vec4 surfaceSample = texture2D(surfaceNormals, surfaceUV);
     vec3 n = normalize(vec3(-surfaceSample.xy, 1.0));
-    vec2 drift = surfaceSample.zw;
 
     vec3 P = vec3(vUv * asp, 0.0);
     vec3 E = vec3(eye.xy * asp, eye.z);
@@ -126,21 +125,28 @@ export const pondFragment = /* glsl */ `
       float shade = 0.28*texture2D(koi,shadowUV).a
         + 0.18*(texture2D(koi,shadowUV+spread).a + texture2D(koi,shadowUV-spread).a
         + texture2D(koi,shadowUV+vec2(spread.x,-spread.y)).a + texture2D(koi,shadowUV-vec2(spread.x,-spread.y)).a);
-      water *= 1.0-0.31*exp(-1.4*bedDepth)*shade;
+      water *= 1.0-0.64*exp(-1.05*bedDepth)*shade;
     }
     vec4 fish = texture2D(koi, vUv + 0.010*n.xy/asp);
     #ifdef TONE_MAPPING
       fish.rgb = toneMapping(fish.rgb / max(fish.a, 0.001)) * fish.a;
     #endif
-    vec3 transmission = nightLake ? vec3(0.51,0.61,0.71) : vec3(0.86,0.93,0.91);
-    vec3 col = water * (1.0 - 0.92*fish.a) + 0.92*fish.rgb*transmission;
+    // Let the same moving light play across the scales and the shelf.
+    // Sample along the light ray: the fish are much closer to the surface.
+    vec3 transmission = nightLake ? vec3(0.96,0.95,1.0) : vec3(0.97,0.99,0.96);
+    if (!nightLake) {
+      vec2 ray = keyLight.xy * (0.7 * bedDepth) / waterExtent;
+      float light = texture2D(bedLight, surfaceUV - ray).r * 8.0;
+      transmission *= 0.86 + 0.39 * smoothstep(0.75,2.7,light);
+    }
+    vec3 col = water * (1.0 - 0.97*fish.a) + 0.97*fish.rgb*transmission;
 
     vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
     float spec = pow(max(reflect(-L, n).z, 0.0), 90.0);
     if (!nightLake) col += glint * spec * toLinear(glintColor) * 0.28;
 
     float fresnel = 0.021 + 0.979*pow(1.0-max(0.0, dot(-I,n)), 5.0);
-    Swell wave = incomingSwell(P.xy - drift, aspectRatio, waveTime);
+    Swell wave = incomingSwell(P.xy, aspectRatio, waveTime);
     vec3 bubbles = vec3(0.96,0.97,0.92);
     if (nightLake) {
       // Expose for the sky above a dark lake. The koi stay below its reflection.
@@ -157,7 +163,8 @@ export const pondFragment = /* glsl */ `
       openWater *= mix(smoothstep(0.09,0.20,vUv.y),1.0,landscape);
       bubbles = mix(vec3(0.22,0.26,0.32),vec3(0.35,0.42,0.49),openWater)*sqrt(exposure/16.0);
       bubbles *= 1.0 - 0.18*(1.0-openWater)*smoothstep(0.58,0.75,wave.foamStrength);
-      col = mix(col, exposure * nightReflection(I,n), fresnel);
+      // Keep the full reflection on open water and let the markings show through it.
+      col = mix(col, exposure * nightReflection(I,n), fresnel * (1.0 - 0.66*fish.a));
     } else {
       vec3 reflected = reflect(I, n);
       float strip = dot(reflected.xy, vec2(0.83,0.56));
@@ -166,8 +173,17 @@ export const pondFragment = /* glsl */ `
       vec3 sky = toLinear(vec3(0.84,0.89,0.86));
       col = mix(col, sky + vec3(0.95*window + 2.0*crest), fresnel);
     }
+    // A lip of reflected sky follows each lifted patch of water. Its
+    // brightness depends on the local slope, so the wake breaks into glints.
+    float lip = smoothstep(0.014, 0.11, surfaceSample.z) * smoothstep(0.005,0.10,length(n.xy));
+    col += lip * (nightLake ? vec3(0.028,0.047,0.071) : vec3(0.27,0.31,0.30));
     float foam = crestFoam(wave, waveTime, depthAt(bedCoord(P.xy,aspectRatio)));
     col = mix(col, toLinear(bubbles), foam*0.82);
+    // Soft sky reflection over the upper bank keeps passing whitecaps
+    // from breaking up the lettering. The open channel keeps its contrast.
+    vec2 bank = (P.xy - vec2(min(0.30,0.4*aspectRatio),0.84)) * vec2(0.84,1.85);
+    float skyFill = 1.0 - smoothstep(0.08,0.61,length(bank));
+    if (!nightLake) col = mix(col, vec3(0.79,0.91,0.85), 0.56*skyFill*(1.0-0.64*fish.a));
     gl_FragColor = vec4(toSRGB(col), 1.0);
   }
 `
