@@ -6,7 +6,8 @@ import { surfWaves, breakingFoam } from './surfWaves'
 export const pondFragment = /* glsl */ `
   precision highp float;
   varying vec2 vUv;
-  uniform sampler2D koi, surfaceNormals, bedLight, graniteBed, nightSky;
+  uniform mat4 clipToWorld;
+  uniform sampler2D koi, koiDepth, surfaceNormals, bedLight, graniteBed, nightSky;
   uniform float waveTime, bedDetail, skyDetail;
   uniform float aspectRatio, darkMode, glint, floorDepth;
   uniform vec2 waterExtent, bedTexel;
@@ -55,7 +56,7 @@ export const pondFragment = /* glsl */ `
     vec2 uv = bedCoord(point, aspectRatio);
     float column = z / floorDepth;
     float channel = clamp((column - shelfLevel) / channelRelief, 0.0, 1.0);
-    if (darkMode > 0.5) return nightBed(point, column, channel, hit);
+    if (darkMode >= 1.0) return nightBed(point, column, channel, hit);
 
     // The bed loses fine detail and warm light through the deeper column.
     float mineral = dot(texture2D(graniteBed, uv, 0.2 + 0.7*channel).rgb, vec3(0.30, 0.58, 0.12));
@@ -94,12 +95,24 @@ export const pondFragment = /* glsl */ `
     focused *= mix(0.32, 1.0, sun) * mix(1.0, 0.48, channel);
     vec3 litBed = toLinear(stone) * diffuse * (0.78 + focused * 0.91) + sheen;
     vec3 transmission = exp(-vec3(0.56, 0.31, 0.26) * column / viewCosine);
-    return mix(toLinear(scattered), litBed, transmission);
+    vec3 day = mix(toLinear(scattered), litBed, transmission);
+    if (darkMode <= 0.0) return day;
+
+    // Low sun catches the raised edges after the deeper water has cooled.
+    // Shade the same stone at the same intersection throughout twilight.
+    float dusk = 4.0 * darkMode * (1.0 - darkMode);
+    float rim = max(0.0, dot(hit.normal, normalize(vec3(-0.74,0.64,0.22))));
+    float lastLight = (0.28 * sun + 0.32 * focused) * diffuse * (1.0-channel);
+    vec3 shade = day * vec3(0.28,0.80,1.08);
+    vec3 amber = vec3(1.0,0.47,0.14) * (1.1 * rim * rim + lastLight);
+    day = mix(day, shade + amber, dusk);
+    float sunLeft = pow(1.0-darkMode, 1.95 + 0.5*channel - 0.45*rim);
+    return mix(nightBed(point, column, channel, hit), day, sunLeft);
   }
 
   void main () {
     vec2 asp = vec2(aspectRatio, 1.0);
-    bool nightLake = darkMode > 0.5;
+    float daylight = 1.0 - darkMode;
     vec2 surfaceUV = (vUv - 0.5) * asp / waterExtent + 0.5;
     vec4 surfaceSample = texture2D(surfaceNormals, surfaceUV);
     vec3 n = normalize(vec3(-surfaceSample.xy, 1.0));
@@ -115,9 +128,13 @@ export const pondFragment = /* glsl */ `
     vec2 Q = P.xy + viewSlope * bedDepth;
     vec3 water = submergedBed(Q, asp, bedDepth, -T.z, hit);
 
-    // The school swims just below the surface. Refract its image before the
-    // reflections and whitecaps, leaving the floating food above.
-    if (!nightLake) {
+    // Recover the actual height of the nearest scale or grain. Only the
+    // submerged part is refracted. A narrow, rippling edge wets the snout.
+    float depth = texture2D(koiDepth, vUv).r;
+    vec4 world = clipToWorld * vec4(vec3(vUv, depth) * 2.0 - 1.0, 1.0);
+    float height = world.y / world.w - 0.02 - 0.024 * n.y;
+    float exposed = smoothstep(-0.02,0.014,height);
+    if (daylight > 0.0) {
       // The shadow on the granite separates the fish from the bottom. It
       // spreads and loses contrast as the shelf falls away beneath the school.
       vec2 shadowUV = vUv + keyLight.xy*(0.065+0.15*bedDepth)/asp;
@@ -125,30 +142,38 @@ export const pondFragment = /* glsl */ `
       float shade = 0.28*texture2D(koi,shadowUV).a
         + 0.18*(texture2D(koi,shadowUV+spread).a + texture2D(koi,shadowUV-spread).a
         + texture2D(koi,shadowUV+vec2(spread.x,-spread.y)).a + texture2D(koi,shadowUV-vec2(spread.x,-spread.y)).a);
-      water *= 1.0-0.64*exp(-1.05*bedDepth)*shade;
+      water *= 1.0-0.64*exp(-1.05*bedDepth)*shade*daylight;
     }
-    vec4 fish = texture2D(koi, vUv + 0.010*n.xy/asp);
+    vec4 fish = texture2D(koi, vUv + (1.0-exposed)*0.010*n.xy/asp);
     #ifdef TONE_MAPPING
       fish.rgb = toneMapping(fish.rgb / max(fish.a, 0.001)) * fish.a;
     #endif
     // Let the same moving light play across the scales and the shelf.
     // Sample along the light ray: the fish are much closer to the surface.
-    vec3 transmission = nightLake ? vec3(0.96,0.95,1.0) : vec3(0.97,0.99,0.96);
-    if (!nightLake) {
+    vec3 transmission = mix(vec3(0.97,0.99,0.96), vec3(0.96,0.95,1.0), darkMode);
+    if (daylight > 0.0) {
       vec2 ray = keyLight.xy * (0.7 * bedDepth) / waterExtent;
       float light = texture2D(bedLight, surfaceUV - ray).r * 8.0;
-      transmission *= 0.86 + 0.39 * smoothstep(0.75,2.7,light);
+      transmission *= mix(1.0, 0.86 + 0.39 * smoothstep(0.75,2.7,light), daylight);
     }
     vec3 col = water * (1.0 - 0.97*fish.a) + 0.97*fish.rgb*transmission;
 
     vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
     float spec = pow(max(reflect(-L, n).z, 0.0), 90.0);
-    if (!nightLake) col += glint * spec * toLinear(glintColor) * 0.28;
+    col += daylight * glint * spec * toLinear(glintColor) * 0.28;
 
     float fresnel = 0.021 + 0.979*pow(1.0-max(0.0, dot(-I,n)), 5.0);
     Swell wave = incomingSwell(P.xy, aspectRatio, waveTime);
     vec3 bubbles = vec3(0.96,0.97,0.92);
-    if (nightLake) {
+    if (daylight > 0.0) {
+      vec3 reflected = reflect(I, n);
+      float strip = dot(reflected.xy, vec2(0.83,0.56));
+      float window = exp(-8.0 * abs(strip+0.32));
+      float crest = exp(-50.0 * abs(strip-0.10)) * smoothstep(0.015,0.11,length(n.xy));
+      vec3 sky = mix(toLinear(vec3(0.84,0.89,0.86)), vec3(1.0,0.51,0.29), 4.0*daylight*darkMode);
+      col = mix(col, sky + vec3(0.95*window + 2.0*crest), fresnel * daylight);
+    }
+    if (darkMode > 0.0) {
       // Expose for the sky above a dark lake. The koi stay below its reflection.
       // The portrait crop fills more of the frame with open sky. Hold its
       // exposure, and the sky behind the navigation, below the lettering.
@@ -161,29 +186,35 @@ export const pondFragment = /* glsl */ `
       // tips share the exposure of the water behind the lettering.
       float openWater = 1.0-smoothstep(0.26,0.48,vUv.y);
       openWater *= mix(smoothstep(0.09,0.20,vUv.y),1.0,landscape);
-      bubbles = mix(vec3(0.22,0.26,0.32),vec3(0.35,0.42,0.49),openWater)*sqrt(exposure/16.0);
-      bubbles *= 1.0 - 0.18*(1.0-openWater)*smoothstep(0.58,0.75,wave.foamStrength);
+      vec3 nightFoam = mix(vec3(0.22,0.26,0.32),vec3(0.35,0.42,0.49),openWater)*sqrt(exposure/16.0);
+      nightFoam *= 1.0 - 0.18*(1.0-openWater)*smoothstep(0.58,0.75,wave.foamStrength);
+      bubbles = mix(bubbles, nightFoam, darkMode);
       // Keep the full reflection on open water and let the markings show through it.
-      col = mix(col, exposure * nightReflection(I,n), fresnel * (1.0 - 0.66*fish.a));
-    } else {
-      vec3 reflected = reflect(I, n);
-      float strip = dot(reflected.xy, vec2(0.83,0.56));
-      float window = exp(-8.0 * abs(strip+0.32));
-      float crest = exp(-50.0 * abs(strip-0.10)) * smoothstep(0.015,0.11,length(n.xy));
-      vec3 sky = toLinear(vec3(0.84,0.89,0.86));
-      col = mix(col, sky + vec3(0.95*window + 2.0*crest), fresnel);
+      col = mix(col, exposure * nightReflection(I,n), fresnel * darkMode * (1.0 - 0.66*fish.a));
     }
     // A lip of reflected sky follows each lifted patch of water. Its
     // brightness depends on the local slope, so the wake breaks into glints.
     float lip = smoothstep(0.014, 0.11, surfaceSample.z) * smoothstep(0.005,0.10,length(n.xy));
-    col += lip * (nightLake ? vec3(0.028,0.047,0.071) : vec3(0.27,0.31,0.30));
+    col += lip * mix(vec3(0.27,0.31,0.30), vec3(0.028,0.047,0.071), darkMode);
     float foam = crestFoam(wave, waveTime, depthAt(bedCoord(P.xy,aspectRatio)));
     col = mix(col, toLinear(bubbles), foam*0.82);
     // Soft sky reflection over the upper bank keeps passing whitecaps
     // from breaking up the lettering. The open channel keeps its contrast.
     vec2 bank = (P.xy - vec2(min(0.30,0.4*aspectRatio),0.84)) * vec2(0.84,1.85);
     float skyFill = 1.0 - smoothstep(0.08,0.61,length(bank));
-    if (!nightLake) col = mix(col, vec3(0.79,0.91,0.85), 0.56*skyFill*(1.0-0.64*fish.a));
+    float bankLight = daylight * (1.0 - smoothstep(0.4,0.62,darkMode));
+    col = mix(col, vec3(0.79,0.91,0.85), 0.56*bankLight*skyFill*(1.0-0.64*fish.a));
+    // A head above the film stays sharp even under a passing whitecap.
+    vec3 clear = fish.rgb / max(fish.a,0.001);
+    // A wet highlight curves around the crown as it rises. Derive the
+    // normal from the visible surface, independent of the wave beneath it.
+    vec3 point = world.xyz / world.w;
+    vec3 crown = normalize(cross(dFdx(point), dFdy(point)));
+    float shine = pow(max(0.0, dot(crown, normalize(vec3(-0.2,0.94,0.28)))), 74.0);
+    float edge = 1.0 - smoothstep(0.0,0.016,abs(height));
+    vec3 skyTint = mix(vec3(0.26,0.28,0.28), vec3(0.085,0.10,0.12), darkMode);
+    col = mix(col, clear + shine * skyTint, exposed * fish.a);
+    col += edge * fish.a * skyTint * (0.50 + 0.42 * n.x);
     gl_FragColor = vec4(toSRGB(col), 1.0);
   }
 `

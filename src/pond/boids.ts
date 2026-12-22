@@ -17,31 +17,42 @@
  */
 import * as THREE from 'three'
 import type { KoiConfig } from './koiConfig'
+import { nearestGrain, type Pellet } from './feeding'
 
 export type Boid = {
   pos: THREE.Vector3
   vel: THREE.Vector3
   heading: number
+  yawRate: number
   maxSpeed: number
   phase: number
   bobPhase: number
   wanderAngle: number
   size: number
-  /** Locked food id — fish stay on this pile until it is gone. */
-  foodLock: number | null
-}
-
-export type FoodPoint = {
-  id: number
-  pos: THREE.Vector3
-  amount: number
-  bornAt: number
-  /** Set when the first fish arrives; uneaten food fades after foodLifespanMs. */
-  decayAt: number | null
+  length: number
+  reach: number
+  lift: number
+  emerged: boolean
+  nextRise: number
+  target: Pellet | null
+  bite: Pellet | null
+  progress: number
 }
 
 const MAX_FORCE = 1.4
 const MIN_SPEED = 0.12
+
+// Leave the immediate approach clear for the nearest few snouts. The
+// others still swim over but wait a little deeper outside the cluster.
+function feedingRoom(b: Boid, boids: Boid[], target: Pellet, distance: number) {
+  let ahead = 0
+  for (const other of boids) {
+    if (other === b) continue
+    const gap = Math.hypot(other.pos.x - target.pos.x, other.pos.z - target.pos.z) - other.reach
+    if (gap < 0.6 && (other.bite || gap < distance)) ahead++
+  }
+  return ahead < 3
+}
 
 // Module-scope scratch vectors — zero per-frame allocations.
 const sep = new THREE.Vector3()
@@ -77,6 +88,7 @@ export function createBoids(cfg: KoiConfig): Boid[] {
     boids.push({
       pos: new THREE.Vector3(start.x * cfg.swimHalfWidth, 0, start.z * cfg.swimHalfDepth),
       heading: start.heading,
+      yawRate: 0,
       vel: new THREE.Vector3(Math.sin(start.heading), 0, Math.cos(start.heading)).multiplyScalar(
         cfg.swimSpeed * 0.5,
       ),
@@ -85,42 +97,30 @@ export function createBoids(cfg: KoiConfig): Boid[] {
       bobPhase: Math.random() * Math.PI * 2,
       wanderAngle: Math.PI / 2 - start.heading,
       size: start.size,
-      foodLock: null,
+      length: 0,
+      reach: 0,
+      lift: 0,
+      emerged: false,
+      nextRise: 1.2 + i * 2.8,
+      target: null,
+      bite: null,
+      progress: 0,
     })
   }
   return boids
 }
 
-function foodById(food: FoodPoint[], id: number | null): FoodPoint | null {
-  if (id === null) return null
-  return food.find((f) => f.id === id && f.amount > 0.02) ?? null
-}
-
-/** Pick the nearest active pile (used only when a fish has no lock). */
-function bestFood(boid: Boid, food: FoodPoint[]): FoodPoint | null {
-  let best: FoodPoint | null = null
-  let bestDist = Infinity
-  for (const f of food) {
-    if (f.amount <= 0.02) continue
-    const dist = boid.pos.distanceTo(f.pos)
-    if (dist < bestDist) {
-      bestDist = dist
-      best = f
-    }
-  }
-  return best
-}
-
 /** Advance the whole school one step (mutates boids in place). */
 export function stepBoids(
   boids: Boid[],
-  food: FoodPoint[],
+  food: Pellet[],
   dt: number,
   cfg: KoiConfig,
-  now: number,
+  reduced: boolean,
 ) {
   const { weights: w, radii: r } = cfg
 
+  const swimDt = reduced ? dt * 0.5 : dt
   for (const b of boids) {
     sep.set(0, 0, 0)
     coh.set(0, 0, 0)
@@ -169,55 +169,65 @@ export function stepBoids(
       bnd.copy(center).multiplyScalar((e - 0.82) / 0.18)
     }
 
-    // Seek + arrival toward food. Each fish locks onto one pile until it is gone —
-    // a new click elsewhere does not steal fish mid-meal.
-    seek.set(0, 0, 0)
-    let target = foodById(food, b.foodLock)
-    if (!target) {
-      target = bestFood(b, food)
-      b.foodLock = target?.id ?? null
-    }
-    const fed = target !== null
+    // Approach the nearest available grain nose first. Braking a head
+    // length early leaves room for the mouth, even on a large koi.
+    const target = b.bite ?? nearestGrain(food, b.pos, b.heading, b.reach, cfg)
+    let distance = Infinity
+    let facing = b.heading
     if (target) {
       diff.copy(target.pos).sub(b.pos)
       diff.y = 0
-      const d = diff.length()
-      if (d < r.arrive && target.decayAt === null) {
-        target.decayAt = now + cfg.foodLifespanMs
-      }
-      diff.normalize()
-      const arriveScale = d < r.arrive ? Math.max(d / r.arrive, 0.25) : 1
-      seek.copy(diff).multiplyScalar(arriveScale)
-    } else {
-      b.foodLock = null
+      distance = diff.length()
+      if (distance > 0.001) facing = Math.atan2(diff.x, diff.z)
+      else diff.set(Math.sin(b.heading), 0, Math.cos(b.heading))
     }
-
-    // Weighted blend. When fed, wander/cohesion relax so the school converges.
+    const waiting = target !== null && !b.bite && !feedingRoom(b, boids, target, distance - b.reach)
+    b.target = waiting ? null : target
+    const gap = distance - b.reach - (waiting ? 0.86 : 0)
+    const approach = 1 - THREE.MathUtils.smoothstep(gap, 0, r.arrive)
+    const feeding = target !== null
+    const free = waiting ? 1 : 1 - approach
     acc.set(0, 0, 0)
-    acc.addScaledVector(sep, w.separation)
-    acc.addScaledVector(coh, w.cohesion * (fed ? 0.4 : 1))
-    acc.addScaledVector(ali, w.alignment * (fed ? 0.35 : 1))
-    acc.addScaledVector(wan, w.wander * (fed ? 0.18 : 1))
-    // A meal at the edge can draw fish out of their usual swimming area.
-    if (!fed) acc.addScaledVector(bnd, w.bounds)
-    if (fed) acc.addScaledVector(seek, cfg.foodAttraction)
-    acc.y = 0
+    acc.addScaledVector(sep, w.separation * (0.19 + 0.81 * free))
+    acc.addScaledVector(coh, w.cohesion * (feeding ? 0.4 * free : 1))
+    acc.addScaledVector(ali, w.alignment * (feeding ? 0.35 * free : 1))
+    acc.addScaledVector(wan, w.wander * (feeding ? 0.18 * free : 1))
+    if (feeding) {
+      // Match a desired approach velocity instead of accelerating through
+      // the food. Once suction starts, let the pellet travel the last gap.
+      const speed = b.bite ? 0 : THREE.MathUtils.clamp(gap * 2.8, -0.5, b.maxSpeed * cfg.fedSpeedBoost)
+      seek.copy(diff).normalize().multiplyScalar(speed).sub(b.vel)
+      acc.addScaledVector(seek, cfg.foodAttraction)
+    } else {
+      acc.addScaledVector(bnd, w.bounds)
+    }
 
     limit(acc, MAX_FORCE)
-
-    const maxSpeed = b.maxSpeed * (fed ? cfg.fedSpeedBoost : 1)
-    b.vel.addScaledVector(acc, dt * 3)
+    b.vel.addScaledVector(acc, swimDt * 3)
     b.vel.y = 0
-    limit(b.vel, maxSpeed)
-
-    // Never fully stall — koi always glide a little.
-    const speed = b.vel.length()
-    if (speed < MIN_SPEED) {
-      if (speed > 0) b.vel.multiplyScalar(MIN_SPEED / speed)
-      else b.vel.set(Math.cos(b.wanderAngle), 0, Math.sin(b.wanderAngle)).multiplyScalar(MIN_SPEED)
+    limit(b.vel, b.maxSpeed * (feeding ? cfg.fedSpeedBoost : 1))
+    if (!feeding && b.vel.length() < MIN_SPEED) {
+      b.vel.set(Math.sin(b.heading), 0, Math.cos(b.heading)).multiplyScalar(MIN_SPEED)
     }
+    b.pos.addScaledVector(b.vel, swimDt)
 
-    b.pos.addScaledVector(b.vel, dt)
-    b.pos.y = 0
+    // Follow the moving grain rather than the braking velocity at the
+    // end of a turn. Wrap around +/- pi so a turn never spins the fish.
+    if (!feeding || gap > 0.65) facing = Math.atan2(b.vel.x, b.vel.z)
+    const angle = b.bite ? 0 : facing - b.heading
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+    // Ease the turn itself as well as the heading. When a neighbour takes
+    // the last grain the school can peel away without snapping its tails.
+    const yaw = THREE.MathUtils.clamp(6 * turn, -2.55, 2.55)
+    b.yawRate = THREE.MathUtils.damp(b.yawRate, yaw, 10, swimDt)
+    b.heading += b.yawRate * swimDt
+
+    // Occasional staggered breaths while cruising, and a sustained rise
+    // to feed. Reduced motion keeps the smaller, food-driven lift only.
+    b.nextRise -= dt
+    if (b.nextRise < -3.1) b.nextRise = 12 + Math.random() * 9
+    const breath = reduced ? 0 : 1 - THREE.MathUtils.smoothstep(Math.abs(b.nextRise + 1.55), 0.4, 1.55)
+    const rise = waiting ? 0 : Math.max(breath, b.bite ? 1 : approach)
+    b.lift += (rise - b.lift) * (1 - Math.exp(-dt * (rise > b.lift ? 5 : 2.6)))
   }
 }

@@ -7,16 +7,16 @@ import { pondFragment } from './water/pondFragment'
 import { baseVertex } from '../hero/fluid/shaders'
 import { inkConfig } from '../hero/fluid/inkConfig'
 
-// The school gets its own pass so the moving water can refract the
-// fish. The regular scene draws the floating food above the surface.
+// Render the fish and food together. Their depth puts the waterline
+// across the moving geometry, even when a grain is half submerged.
 export const schoolLayer = 1
 
-type Props = { epoch: number; dark: boolean; surfaceRef: RefObject<WaterSurface | null> }
+type Props = { epoch: number; night: RefObject<number>; surfaceRef: RefObject<WaterSurface | null> }
 
-export function PondWater({ epoch, dark, surfaceRef }: Props) {
+export function PondWater({ epoch, night, surfaceRef }: Props) {
   const { width, height } = useThree(state => state.size)
   const fish = useFBO(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), {
-    type: THREE.HalfFloatType, samples: 2,
+    type: THREE.HalfFloatType, samples: 2, depthBuffer: true,
   })
   const display = useRef<THREE.ShaderMaterial>(null)
   const uniforms = useMemo(() => {
@@ -24,9 +24,11 @@ export function PondWater({ epoch, dark, surfaceRef }: Props) {
     return {
       ...waterUniforms(),
       koi: { value: fish.texture },
+      koiDepth: { value: fish.depthTexture },
+      clipToWorld: { value: new THREE.Matrix4() },
       aspectRatio: { value: 1 }, darkMode: { value: 0 },
       glint: { value: inkConfig.surface.glint.light },
-      glintColor: { value: new THREE.Color() },
+      glintColor: { value: new THREE.Color(inkConfig.tints.light.glass) },
       floorDepth: { value: inkConfig.depth.floor },
       eye: { value: new THREE.Vector3(0.5, 0.5, inkConfig.depth.eyeHeight) },
       keyLight: { value: new THREE.Vector3(x * slope, y * slope, 1).normalize() },
@@ -63,9 +65,8 @@ export function PondWater({ epoch, dark, surfaceRef }: Props) {
     camera.layers.mask = cameraMask
 
     const u = material.uniforms
-    u.darkMode.value = dark ? 1 : 0
-    u.glint.value = dark ? inkConfig.surface.glint.dark : inkConfig.surface.glint.light
-    u.glintColor.value.set(dark ? inkConfig.tints.dark.glass : inkConfig.tints.light.glass)
+    u.clipToWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+    u.darkMode.value = night.current
     water.render(gl, material, dt, u.floorDepth.value, u.keyLight.value)
     gl.setRenderTarget(previousTarget)
     gl.setClearColor(clearColor, alpha)

@@ -53,6 +53,9 @@ When these pull in different directions, the visitor wins: clarity first, then c
 - 2026-12-03: Keep the ink note in Kamlesh’s wording, with grammar edits only. Use one italic paragraph without a heading.
 - 2026-12-18: Keep the five ink hues. The opening wave and fresh brush strokes should look bright in both themes and fade gradually as the colour sinks.
 - 2026-12-18: Keep the night pond’s original water and pine reflection in place. Leave out moving moonlight and light the koi directly so their markings stay visible.
+- 2026-12-23: Koi should occasionally lift their heads clear of the water. Food should dip and drift, then travel into an opening mouth. Swimming over a pellet should leave it intact.
+- 2026-12-23: Give the koi a subtle curved bite that blends with each snout. Avoid round, protruding mouths and bright lip outlines. Keep the feed small, rounded and in tune with the water in each theme.
+- 2026-12-23: Let the pond drift slowly between day and night on its own. Keep the rocks visible through dusk, show progress on a circular timer and keep the sun and moon switch for manual control.
 
 ## Scope: improvise without overreaching
 

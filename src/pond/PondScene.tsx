@@ -1,6 +1,6 @@
 /**
  * The pond scene: schooling, floating food and feeding on the lake surface.
- * Food only disappears when a fish actually eats a pellet — not on proximity alone.
+ * Grains and koi share a depth pass so the waterline can cross either one.
  */
 /* eslint-disable react-hooks/immutability -- This is an R3F simulation: per-frame
    mutation of memoized instance buffers (pellets, boids, food) inside
@@ -11,27 +11,36 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import type { KoiConfig } from './koiConfig'
-import { createBoids, stepBoids, type FoodPoint } from './boids'
+import { createBoids, stepBoids } from './boids'
 import { PondWater, schoolLayer } from './PondWater'
 import type { WaterSurface } from './water/WaterSurface'
 import { PondFoliage } from './foliage'
-import { createSchool, koiVarieties } from './visuals'
+import { closedLips, createSchool, koiVarieties, openLips } from './visuals'
+import { biteOpening, createPellet, drift, scatter, stepBite } from './feeding'
 import { createFeedGrain } from './feedGrain'
 
 type Props = {
   epoch: number
   cfg: KoiConfig
   reduced?: boolean
-  dark: boolean
+  night: RefObject<number>
   feedQueue: RefObject<{ x: number; y: number }[]>
   onImpact: () => void
-  onReady: () => void
+  onReady: (liveWater: boolean) => void
 }
 
 const dummy = new THREE.Object3D()
+const skylight = new THREE.Color('#fff1db')
+const sundown = new THREE.Color('#ffc28d')
 const tmpColor = new THREE.Color()
-const pelletTones = ['#c2834c', '#a4643e', '#d7ab70', '#bc7650']
+// Keep the feed in a narrow range of toasted oat tones. The cool night
+// lighting needs a lighter grain to stay legible against the pines.
+const dayFeed = ['#8c6947', '#795b3e', '#9d7e54', '#90704c'].map(hex => new THREE.Color(hex))
+const nightFeed = ['#dfbe93', '#cda877', '#e7cea3', '#d7b78b'].map(hex => new THREE.Color(hex))
 const impactPoint = new THREE.Vector3()
+const lips = new THREE.Vector3()
+const feedingPitch = 0.49
+const snoutReach = closedLips.z * Math.cos(feedingPitch) - closedLips.y * Math.sin(feedingPitch)
 const tailPoint = new THREE.Vector3()
 const tapPosition = new THREE.Vector2()
 const feedRay = new THREE.Raycaster()
@@ -45,11 +54,16 @@ function framedConfig(cfg: KoiConfig, viewport: { width: number; height: number 
   }
 }
 
-export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpact, onReady }: Props) {
+export function PondScene({ cfg, epoch, reduced = false, night, feedQueue, onImpact, onReady }: Props) {
+  const ambient = useRef<THREE.AmbientLight>(null)
+  const key = useRef<THREE.DirectionalLight>(null)
+  const fill = useRef<THREE.DirectionalLight>(null)
+  const sky = useRef<THREE.HemisphereLight>(null)
+  const sunlight = useMemo(() => new THREE.Color(cfg.palette.light), [cfg.palette.light])
   const fishRef = useRef<THREE.InstancedMesh>(null)
   const pelletRef = useRef<THREE.InstancedMesh>(null)
   const surfaceRef = useRef<WaterSurface | null>(null)
-  const drawn = useRef(false)
+  const drawn = useRef<boolean | null>(null)
   const liveWater = useThree(({ gl }) => gl.extensions.has('EXT_color_buffer_float')) && !reduced
   const getScene = useThree(state => state.get)
   const viewport = useThree(state => state.viewport)
@@ -70,24 +84,8 @@ export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpa
     grain.material.dispose()
   }, [grain])
 
-  const food = useRef<FoodPoint[]>([])
-  const foodId = useRef(0)
-
-  const pellets = useMemo(() => {
-    const n = cfg.limits.maxPellets
-    return {
-      pos: Array.from({ length: n }, () => new THREE.Vector3()),
-      vel: Array.from({ length: n }, () => new THREE.Vector3()),
-      active: new Uint8Array(n),
-      landed: new Uint8Array(n),
-      firstGrain: new Uint8Array(n),
-      age: new Float32Array(n),
-      // mass: 1 when fresh, drains toward 0 only while a fish is nibbling it.
-      mass: new Float32Array(n),
-      expireAt: new Float32Array(n),
-      next: 0,
-    }
-  }, [cfg])
+  const pellets = useMemo(() => Array.from({ length: cfg.limits.maxPellets }, createPellet), [cfg])
+  const nextGrain = useRef(0)
 
   // Park the newly allocated pellets below the bed until the first feed.
   useLayoutEffect(() => {
@@ -98,110 +96,97 @@ export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpa
     dummy.updateMatrix()
     for (let i = 0; i < cfg.limits.maxPellets; i++) {
       pm.setMatrixAt(i, dummy.matrix)
-      pm.setColorAt(i, tmpColor.set(pelletTones[i % pelletTones.length]))
+      pm.setColorAt(i, dayFeed[i % dayFeed.length])
     }
     pm.instanceMatrix.needsUpdate = true
-    if (pm.instanceColor) pm.instanceColor.needsUpdate = true
   }, [cfg.limits.maxPellets])
 
   function feed(x: number, z: number) {
-    const now = performance.now()
-    if (food.current.length >= cfg.limits.maxFoodPoints) food.current.shift()
-    food.current.push({
-      id: ++foodId.current,
-      pos: new THREE.Vector3(x, 0, z),
-      amount: 1,
-      bornAt: now,
-      decayAt: null,
-    })
-
-    const count = Math.min(cfg.pelletsPerClick, cfg.limits.maxPellets)
-    for (let i = 0; i < count; i++) {
-      const idx = pellets.next % cfg.limits.maxPellets
-      pellets.next++
-      const a = Math.random() * Math.PI * 2
-      const lead = i === 0
-      const radius = lead ? 0 : 0.05 + Math.random() * 0.13
-      const speed = lead ? 0 : 0.28 + Math.random() * 0.62
-      pellets.pos[idx].set(x + Math.cos(a) * radius, lead ? 0.23 : 0.30 + Math.random() * 0.24, z + Math.sin(a) * radius)
-      pellets.vel[idx].set(Math.cos(a) * speed, -0.9, Math.sin(a) * speed)
-      pellets.active[idx] = 1
-      pellets.landed[idx] = 0
-      pellets.firstGrain[idx] = Number(lead)
-      pellets.age[idx] = 0
-      pellets.mass[idx] = 1
-      pellets.expireAt[idx] = 0
+    // When several taps overlap, reuse the oldest slots in order. Never
+    // recycle a grain that is currently in a fish’s mouth.
+    let dropped = 0
+    for (let i = 0; i < pellets.length && dropped < cfg.pelletsPerClick; i++) {
+      const p = pellets[nextGrain.current++ % pellets.length]
+      if (p.taken) continue
+      scatter(p, x, z, dropped === 0)
+      dropped++
     }
   }
 
-  // An attractor lives as long as edible pellet *mass* remains near it; its
-  // pull weakens as the food is eaten. Proximity alone never depletes it.
-  function syncFoodAttractors(now: number) {
-    food.current = food.current.filter((f) => {
-      let massHere = 0
-      for (let i = 0; i < cfg.limits.maxPellets; i++) {
-        if (!pellets.active[i]) continue
-        const dx = pellets.pos[i].x - f.pos.x
-        const dz = pellets.pos[i].z - f.pos.z
-        if (dx * dx + dz * dz < 0.7 * 0.7) massHere += pellets.mass[i]
-      }
-      f.amount = massHere
-      if (massHere <= 0.02) return false
-      if (f.decayAt !== null && now > f.decayAt) return false
-      return true
-    })
-  }
-
   useFrame((state, delta) => {
+    const n = night.current
+    const lerp = THREE.MathUtils.lerp
+    state.scene.environmentIntensity = lerp(1, 0.16, n)
+    if (ambient.current) ambient.current.intensity = lerp(0.7, 0.37, n)
+    if (fill.current) fill.current.intensity = lerp(0.4, 0.58, n)
+    if (sky.current) sky.current.intensity = lerp(0.6, 0.23, n)
+    if (key.current) {
+      key.current.intensity = lerp(1.5, 1.56, n)
+      key.current.position.z = lerp(5, -5, n)
+      key.current.color.lerpColors(sunlight, skylight, n).lerp(sundown, 1.6 * n * (1 - n))
+    }
+
     const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
-    const now = performance.now()
 
     for (const tap of feedQueue.current) {
       feedRay.setFromCamera(tapPosition.set(tap.x, tap.y), state.camera)
       if (feedRay.ray.intersectPlane(waterPlane, impactPoint)) feed(impactPoint.x, impactPoint.z)
     }
     feedQueue.current.length = 0
-    syncFoodAttractors(now)
 
-    stepBoids(boids, food.current, reduced ? dt * 0.5 : dt, swimArea, now)
-
-    // Once fish reach a pile, sync the fade deadline to its pellets too.
-    for (const f of food.current) {
-      if (f.decayAt === null) continue
-      for (let i = 0; i < cfg.limits.maxPellets; i++) {
-        if (!pellets.active[i] || !pellets.landed[i]) continue
-        const dx = pellets.pos[i].x - f.pos.x
-        const dz = pellets.pos[i].z - f.pos.z
-        if (dx * dx + dz * dz < 0.49 && pellets.expireAt[i] === 0) {
-          pellets.expireAt[i] = f.decayAt
-        }
+    for (let i = 0; i < pellets.length; i++) {
+      const p = pellets[i]
+      if (drift(p, dt, t + i * 0.7, cfg.pelletLifetime)) {
+        impactPoint.copy(p.pos).project(state.camera)
+        surfaceRef.current?.tap((1 + impactPoint.x) / 2, (1 + impactPoint.y) / 2)
+        onImpact()
       }
     }
 
+    const scale = cfg.fishScale * THREE.MathUtils.clamp(viewport.width / 5, 0.77, 1)
+    for (let i = 0; i < boids.length; i++) {
+      const b = boids[i]
+      b.length = scale * b.size * koiVarieties[i % koiVarieties.length].length
+      // Horizontal distance from the centre to the lips at feeding pitch.
+      b.reach = b.length * snoutReach
+    }
+    stepBoids(boids, pellets, dt, swimArea, reduced)
     const fish = fishRef.current
     if (fish) {
       for (let i = 0; i < boids.length; i++) {
         const b = boids[i]
         const speed = b.vel.length()
-        // The nose leads a turn, the spine follows. Wrap across +/- pi so a
-        // small course correction never spins the fish all the way around.
-        const deltaHeading = Math.atan2(b.vel.x, b.vel.z) - b.heading
-        const turn = Math.atan2(Math.sin(deltaHeading), Math.cos(deltaHeading))
-        b.heading += turn * (1 - Math.exp(-dt * 8))
-        const curve = 0.32 * Math.tanh(2.2 * turn)
+        const curve = 0.29 * Math.tanh(0.44 * b.yawRate)
         const variety = koiVarieties[i % koiVarieties.length]
-        const size = cfg.fishScale * b.size * variety.length * THREE.MathUtils.clamp(viewport.width / 5, 0.77, 1)
+        const size = b.length
         const thrust = Math.min(speed / cfg.swimSpeed, 1.75)
         b.phase += dt * (2.8 + 2.4 * thrust) * (reduced ? 0.50 : 1)
         const amplitude = 0.065 + 0.12 * thrust
-        school.swim.setXYZ(i, b.phase, amplitude, curve)
-        dummy.position.set(b.pos.x, -0.15 + 0.035 * Math.sin(t * 0.9 + b.bobPhase), b.pos.z)
-        dummy.rotation.set(0, b.heading, Math.sin(b.phase) * 0.028 - 0.42 * curve, 'YXZ')
+        const gape = b.bite ? biteOpening(b.progress) : 0
+        school.swim.setXYZW(i, b.phase, amplitude, curve, gape)
+
+        // Tip the nose through the surface while the tail stays submerged.
+        const bob = 0.022 * Math.sin(t * 0.9 + b.bobPhase)
+        const lift = b.lift * (reduced ? 0.55 : 1)
+        const height = -0.26 * size + (bob - 0.03) * (1 - lift)
+        const pitch = -feedingPitch * lift + 0.024 * gape
+        dummy.position.set(b.pos.x, height, b.pos.z)
+        dummy.rotation.set(pitch, b.heading, Math.sin(b.phase) * 0.028 - 0.42 * curve, 'YXZ')
         dummy.scale.set(size * variety.girth, size, size)
         dummy.updateMatrix()
         fish.setMatrixAt(i, dummy.matrix)
+
+        // Use the same transform as the lip mesh, including pitch and roll.
+        lips.lerpVectors(closedLips, openLips, gape).applyMatrix4(dummy.matrix)
+        stepBite(b, lips, dummy.matrix, dt, cfg)
         if (surfaceRef.current) {
+          const emerged = lips.y > 0.02
+          if (b.emerged !== emerged) {
+            b.emerged = emerged
+            lips.project(state.camera)
+            surfaceRef.current.tap((1 + lips.x) / 2, (1 + lips.y) / 2, 0.52)
+          }
           // Project the centre of the moving fan, using the same travelling
           // bend as the skin. A hard kick displaces more water than a glide.
           const z = -0.74
@@ -219,91 +204,48 @@ export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpa
     const pm = pelletRef.current
     if (pm) {
       for (let i = 0; i < cfg.limits.maxPellets; i++) {
-        if (!pellets.active[i]) {
+        const p = pellets[i]
+        if (!p.active) {
           dummy.position.set(0, -100, 0)
           dummy.scale.setScalar(0.0001)
-          dummy.updateMatrix()
-          pm.setMatrixAt(i, dummy.matrix)
-          continue
-        }
-
-        const p = pellets.pos[i]
-        const v = pellets.vel[i]
-        pellets.age[i] += dt
-        if (!pellets.landed[i]) {
-          v.y -= 6.8 * dt
-          p.addScaledVector(v, dt)
-          if (p.y <= 0.04) {
-            p.y = 0.04
-            pellets.landed[i] = 1
-            pellets.age[i] = 0
-            v.multiplyScalar(0.34)
-            v.y = 0
-            if (pellets.firstGrain[i]) {
-              impactPoint.set(p.x, 0.02, p.z).project(state.camera)
-              surfaceRef.current?.tap((1 + impactPoint.x) / 2, (1 + impactPoint.y) / 2)
-              onImpact()
-            }
-          }
         } else {
-          const age = pellets.age[i]
-          p.addScaledVector(v, dt)
-          v.multiplyScalar(Math.exp(-3.5 * dt))
-          // Dip through the surface, rise, then rock gently in the swell.
-          p.y = 0.04 - 0.048 * Math.exp(-8 * age) * Math.sin(24 * age)
-            + 0.009 * Math.sin(t * 2.2 + i * 0.7)
-
-          // Gradual nibbling: a pellet shrinks ONLY while a fish is actually on
-          // it (within eat radius) — never on mere proximity. Crowding fish eat
-          // it a little faster, but it still takes a beat, so food lingers.
-          let nibblers = 0
-          for (let fi = 0; fi < boids.length && nibblers < 2; fi++) {
-            if (boids[fi].pos.distanceTo(p) <= cfg.radii.eat) nibblers++
-          }
-          if (nibblers > 0) {
-            if (pellets.expireAt[i] === 0) {
-              pellets.expireAt[i] = now + cfg.foodLifespanMs
-            }
-            pellets.mass[i] -= cfg.eatRatePerSec * (1 + 0.6 * (nibblers - 1)) * dt
-            if (pellets.mass[i] <= 0) {
-              pellets.mass[i] = 0
-              pellets.active[i] = 0
-            }
-          }
-          if (pellets.expireAt[i] > 0 && now > pellets.expireAt[i]) pellets.active[i] = 0
+          const size = cfg.pelletSize * (0.82 + (i % 5) * 0.08) * p.size
+          const tilt = p.landed ? 1.30 + 0.16 * Math.sin(t * 2.2 + i) - 0.60 * Math.exp(-9 * p.age) : 0.18 + p.age * 3.6
+          // Freshly cut feed darkens as water soaks into it.
+          const wet = p.landed ? 1 - Math.exp(-1.6 * p.age) : 0
+          const tone = i % dayFeed.length
+          tmpColor.lerpColors(dayFeed[tone], nightFeed[tone], night.current)
+          pm.setColorAt(i, tmpColor.multiplyScalar(1 - 0.26 * wet))
+          dummy.position.copy(p.pos)
+          dummy.rotation.set(0, i * 2.4, tilt + (1 - p.size) * 1.3, 'YXZ')
+          dummy.scale.set(size * 0.86, size * (0.89 + 0.065 * (i % 4)), size * 0.76)
         }
-
-        const scale = cfg.pelletSize * (0.82 + (i % 5) * 0.08) * Math.cbrt(Math.max(0, pellets.mass[i]))
-        const age = pellets.age[i]
-        const tilt = pellets.landed[i] ? 1.30 + 0.16 * Math.sin(t * 2.2 + i) - 0.60 * Math.exp(-9 * age) : 0.18 + age * 3.6
-        dummy.position.copy(p)
-        dummy.rotation.set(0, i * 2.4, tilt, 'YXZ')
-        dummy.scale.set(scale * 0.73, scale * (1.04 + 0.11 * (i % 4)), scale * 0.76)
         dummy.updateMatrix()
         pm.setMatrixAt(i, dummy.matrix)
       }
       pm.instanceMatrix.needsUpdate = true
+      if (pm.instanceColor) pm.instanceColor.needsUpdate = true
     }
   }, -1) // Position every fish before PondWater renders the underwater pass.
 
   return (
     <>
       <fog attach="fog" args={[cfg.palette.sky, 16, 36]} />
-      <ambientLight layers-mask={3} intensity={dark ? 0.37 : 0.7} color="#dff2f6" />
-      <directionalLight layers-mask={3} position={[6, 11, dark ? -5 : 5]} intensity={dark ? 1.56 : 1.5} color={dark ? '#fff1db' : cfg.palette.light} />
-      <directionalLight layers-mask={3} position={[-6, 5, -5]} intensity={dark ? 0.58 : 0.4} color="#bfe6f0" />
-      <hemisphereLight layers-mask={3} args={['#dff4fb', cfg.palette.bank, dark ? 0.23 : 0.6]} />
+      <ambientLight ref={ambient} layers-mask={3} color="#dff2f6" />
+      <directionalLight ref={key} layers-mask={3} position={[6, 11, 5]} />
+      <directionalLight ref={fill} layers-mask={3} position={[-6, 5, -5]} color="#bfe6f0" />
+      <hemisphereLight ref={sky} layers-mask={3} args={['#dff4fb', cfg.palette.bank]} />
 
       {/* Inline golden-hour environment → wet, realistic reflections on the koi
           and pellets. Built from Lightformers, so no network/asset needed. */}
-      <Environment resolution={128} frames={1} environmentIntensity={dark ? 0.16 : 1}>
+      <Environment resolution={128} frames={1}>
         <color attach="background" args={[cfg.palette.sky]} />
         <Lightformer intensity={2.4} color={cfg.palette.light} position={[0, 6, 2]} scale={[12, 12, 1]} />
         <Lightformer intensity={1.1} color={cfg.palette.horizon} position={[4, 2, 4]} scale={[6, 6, 1]} />
         <Lightformer intensity={0.8} color="#bfe6f0" position={[-5, 3, -3]} scale={[6, 6, 1]} />
       </Environment>
 
-      {liveWater && <PondWater epoch={epoch} dark={dark} surfaceRef={surfaceRef} />}
+      {liveWater && <PondWater epoch={epoch} night={night} surfaceRef={surfaceRef} />}
 
       {/* frustumCulled=false: instance matrices are driven per-frame, so the
           auto-computed bounding sphere goes stale and wrongly culls the whole
@@ -311,12 +253,12 @@ export function PondScene({ cfg, epoch, reduced = false, dark, feedQueue, onImpa
           fed, which baked a bounding sphere at y=-100). */}
       <instancedMesh name="Koi school" ref={fishRef} layers={liveWater ? schoolLayer : 0} args={[school.geometry, school.material, cfg.fishCount]} frustumCulled={false}
         onAfterRender={() => {
-          if (drawn.current) return
-          drawn.current = true
-          onReady()
+          if (drawn.current === liveWater) return
+          drawn.current = liveWater
+          onReady(liveWater)
         }} />
 
-      <instancedMesh name="Floating food" ref={pelletRef} args={[grain.geometry, grain.material, cfg.limits.maxPellets]} frustumCulled={false} />
+      <instancedMesh name="Floating food" ref={pelletRef} layers={liveWater ? schoolLayer : 0} args={[grain.geometry, grain.material, cfg.limits.maxPellets]} frustumCulled={false} />
 
       <PondFoliage cfg={cfg} />
     </>

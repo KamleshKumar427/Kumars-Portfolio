@@ -2757,14 +2757,19 @@ a.lab-card:hover {
 .koi-section {
   background: #c2d2c9 url('/images/hero/overhead-light.webp') center / cover;
 }
-.koi-section[data-theme='dark'] {
+.pond-night {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
   background: #1b293d url('/images/hero/overhead-dark.webp') center / cover;
 }
+.koi-section[data-theme='dark'] .pond-night { opacity: 1; }
 @media (max-aspect-ratio: 4/5) {
   .koi-section {
     background-image: url('/images/hero/phone-overhead-light.webp');
   }
-  .koi-section[data-theme='dark'] {
+  .pond-night {
     background-image: url('/images/hero/phone-overhead-dark.webp');
   }
 }
@@ -2772,10 +2777,10 @@ a.lab-card:hover {
 /* Cold starts and the static fallback show a frame of the actual school.
    Once live, transparent renderers use the plain lake underneath the fish. */
 .koi-section:not(.is-ready) { background-image: url('/images/pond/wide-light.webp'); }
-.koi-section[data-theme='dark']:not(.is-ready) { background-image: url('/images/pond/wide-dark.webp'); }
+.koi-section:not(.is-ready) .pond-night { background-image: url('/images/pond/wide-dark.webp'); }
 @media (max-aspect-ratio: 4/5) {
   .koi-section:not(.is-ready) { background-image: url('/images/pond/portrait-light.webp'); }
-  .koi-section[data-theme='dark']:not(.is-ready) { background-image: url('/images/pond/portrait-dark.webp'); }
+  .koi-section:not(.is-ready) .pond-night { background-image: url('/images/pond/portrait-dark.webp'); }
 }
 .pond-sound-rail {
   position: absolute;
@@ -2794,20 +2799,24 @@ a.lab-card:hover {
   align-items: center;
   gap: 6px;
 }
+.pond-time,
 .shore-sound button {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 15px;
-  min-height: 44px;
+  height: 44px;
   color: var(--text);
   background: var(--material);
   border: 1px solid var(--glass-ring);
   border-radius: 999px;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  transition: background-color .25s, border-color .25s, color .25s steps(2, jump-none);
+}
+.shore-sound button {
+  position: relative;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 15px;
   font: inherit;
   font-size: 12px;
   font-weight: 550;
@@ -2830,15 +2839,27 @@ a.lab-card:hover {
   pointer-events: auto;
   cursor: pointer;
 }
-.pond-controls .theme-switch {
+.pond-time button {
   display: grid;
   place-items: center;
   height: 44px;
-  padding-inline: 6px;
-  background: var(--material);
-  border: 1px solid var(--glass-ring);
+}
+.pond-time .theme-switch { padding: 0 7px 0 0; }
+.pond-clock {
+  width: 44px;
+  border-radius: 50%;
+  color: inherit;
+}
+.pond-clock:hover { color: var(--accent); }
+.koi-section :is(.scene-titleblock, .koi-scrollcue) {
+  text-shadow: 0 1px 4px rgba(245, 255, 249, .28);
+}
+.koi-section[data-theme='dark'] :is(.scene-titleblock, .koi-scrollcue) {
+  text-shadow: 0 1px 5px rgba(3, 10, 18, .65);
 }
 @media (prefers-reduced-motion: reduce) {
+  .pond-controls *,
+  .pond-controls .theme-switch-thumb { transition: none; }
   /* The header fades in place here. Clear its full height as it returns. */
   .pond-controls {
     top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));

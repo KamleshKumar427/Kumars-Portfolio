@@ -26,6 +26,7 @@ import { detectPondTier } from './capability'
 import { koiConfig, liteConfig, type KoiConfig } from './koiConfig'
 import { ShoreSound, type PondSoundHandle } from './ShoreSound'
 import { usePondPin } from './usePondPin'
+import { usePondCycle } from './usePondCycle'
 import { ThemeSwitch } from '../components/ThemeToggle'
 import { useIsDark } from '../hooks/useIsDark'
 
@@ -52,8 +53,6 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   const soundRef = useRef<PondSoundHandle>(null)
   const reduced = useReducedMotion()
   const pageDark = useIsDark()
-  const [pondDark, setPondDark] = useState<boolean | null>(null)
-  const dark = pondDark ?? pageDark
   const tier = useMemo(() => detectPondTier(), [])
 
   const cfg: KoiConfig = useMemo(() => {
@@ -70,13 +69,17 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   const [failed, setFailed] = useState(false)
   const [active, setActive] = useState(false)
   const [mounted, setMounted] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [renderer, setRenderer] = useState<'water' | 'school' | null>(null)
+  const ready = renderer !== null
   const fedRef = useRef(false)
   const feedQueue = useRef<{ x: number; y: number }[]>([])
   const timerRef = useRef<number | undefined>(undefined)
 
   const interactive = tier !== 'none' && !failed
   const pinEnabled = interactive && !reduced
+  const { night, ring, backdrop, playing, dark, selectedDark, togglePlay, toggleTheme } =
+    usePondCycle(active && (ready || !interactive), pageDark, reduced)
+  const cycleLabel = `${playing ? 'Pause' : 'Play'} pond day and night cycle`
 
   const onEnterRef = useRef<() => void>(() => {})
   const release = usePondPin(sectionRef, {
@@ -115,7 +118,7 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
     fadeAndRelease()
   }
   const handleImpact = useCallback(() => soundRef.current?.drop(), [])
-  const handleReady = useCallback(() => setReady(true), [])
+  const handleReady = useCallback((liveWater: boolean) => setRenderer(liveWater ? 'water' : 'school'), [])
 
   // Mount during idle time so geometry, shaders and the first underwater
   // pass are ready offscreen. The approach observer also covers fast scrolls.
@@ -183,10 +186,11 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   return (
     <section id="koi-section" ref={sectionRef} data-theme={dark ? 'dark' : 'light'} onClick={handleFeed}
       className={`koi-section${ready && interactive ? ' is-ready' : ''}`} aria-label="Feed my pet — an interactive koi pond">
+      {(!interactive || renderer !== 'water') && <div ref={backdrop} className="pond-night" aria-hidden="true" />}
       {mounted && interactive && (
         <PondErrorBoundary onFailure={() => setFailed(true)}>
           <Suspense fallback={null}>
-            <PondCanvas epoch={waveStart} active={active || !ready} cfg={cfg} reduced={reduced} dark={dark}
+            <PondCanvas epoch={waveStart} active={active || !ready} cfg={cfg} reduced={reduced} night={night}
               feedQueue={feedQueue} onImpact={handleImpact} onReady={handleReady} />
           </Suspense>
         </PondErrorBoundary>
@@ -194,8 +198,20 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
 
       <div className="pond-sound-rail">
         <div className="pond-controls" role="group" aria-label="Pond settings">
-          <ThemeSwitch isDark={dark} label={`Switch pond to ${dark ? 'light' : 'dark'} mode`}
-            toggle={() => setPondDark(!dark)} />
+          <div className="pond-time">
+            <button type="button" className="pond-clock" onClick={togglePlay} aria-label={cycleLabel} title={cycleLabel}>
+              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <circle cx="18" cy="18" r="15" stroke="currentColor" strokeOpacity=".2" strokeWidth="2" />
+                <circle ref={ring} cx="18" cy="18" r="15" pathLength="1" transform="rotate(-90 18 18)"
+                  stroke="var(--seal)" strokeWidth="2" strokeDasharray="1" strokeDashoffset="1" strokeLinecap="round" />
+                {playing
+                  ? <path d="M15.5 13.5v9m5-9v9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                  : <path d="M15 12.5 23.5 18 15 23.5Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />}
+              </svg>
+            </button>
+            <ThemeSwitch isDark={selectedDark} label={`Switch pond to ${selectedDark ? 'day' : 'night'} and pause cycle`}
+              toggle={toggleTheme} />
+          </div>
           <ShoreSound epoch={waveStart} pondRef={soundRef} />
         </div>
       </div>

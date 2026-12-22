@@ -45,6 +45,38 @@ function fin(rootA: Point, rootB: Point, outline: Point[]) {
   return geometry
 }
 
+// Shared by the geometry and the feeding simulation, in fish-local space.
+export const closedLips = new THREE.Vector3(0, 0.016, 0.617)
+export const openLips = new THREE.Vector3(0, 0.006, 0.619)
+
+// The upper lip stays close to the snout. The lower jaw drops for a sip,
+// with the corners tucked back along the curve of the cheeks.
+function mouth(open: boolean) {
+  const centre = open ? openLips : closedLips
+  // Half-width, vertical radius, centre height, length, tilt, corner inset.
+  const rings: number[][] = [
+    [0.080, 0.0664, 0, 0.57, 0, 0],
+    [0.066, 0.052, 0.002, 0.591, 0.004, 0.004],
+    [0.054, open ? 0.034 : 0.026, 0.008, 0.608, 0.004, 0.010],
+    [0.045, open ? 0.024 : 0.010, centre.y, centre.z, open ? 0.010 : 0.003, 0.014],
+    [0.038, open ? 0.018 : 0.001, centre.y, centre.z, open ? 0.010 : 0.001, 0.013],
+    [0.031, open ? 0.014 : 0.001, 0.007, 0.605, 0.003, 0.010],
+    [0.016, open ? 0.009 : 0.001, 0, 0.590, 0, 0.004],
+    [0, 0, 0, 0.57, 0, 0],
+  ]
+  const mesh = new THREE.LatheGeometry(rings.map(([r, , , z]) => new THREE.Vector2(r, z)), 40)
+  const { position, uv } = mesh.attributes
+  for (let i = 0; i < position.count; i++) {
+    const [rx, ry, y, z, tilt, inset] = rings[i % rings.length]
+    const angle = uv.getX(i) * 2 * Math.PI
+    const side = Math.sin(angle)
+    const corner = inset * side * side
+    position.setXYZ(i, rx * side, y - ry * Math.cos(angle) - 0.32 * corner, z + tilt * Math.cos(angle) - corner)
+  }
+  mesh.computeVertexNormals()
+  return mesh
+}
+
 export function createSchool(count: number) {
   const parts: THREE.BufferGeometry[] = []
   function add(geometry: THREE.BufferGeometry, part: number) {
@@ -57,7 +89,7 @@ export function createSchool(count: number) {
   // Radius from tail stock to nose. Revolving this profile gives rounded
   // shoulders, a blunt carp head and a narrow hinge for the caudal fin.
   const profile = [[0,-0.54],[0.038,-0.49],[0.055,-0.36],[0.105,-0.19],
-    [0.157,0.03],[0.174,0.21],[0.158,0.37],[0.130,0.47],[0.080,0.57],[0.036,0.61],[0,0.62]]
+    [0.157,0.03],[0.174,0.21],[0.158,0.37],[0.130,0.47],[0.080,0.57]]
   const curve = new THREE.SplineCurve(profile.map(([r,z]) => new THREE.Vector2(r,z)))
   const body = new THREE.LatheGeometry(curve.getPoints(48), 40)
   body.rotateX(Math.PI / 2).scale(1, 0.83, 1)
@@ -94,7 +126,19 @@ export function createSchool(count: number) {
     ])
     add(new THREE.TubeGeometry(whisker, 6, 0.004, 5, false), 2)
   }
+  const closed = mouth(false), open = mouth(true)
+  add(closed, 4)
   const geometry = mergeGeometries(parts)
+  // Two extra attributes on the same instanced school. Only the mouth
+  // vertices move, and each fish controls its own bite with swim.w.
+  for (const key of ['position', 'normal']) {
+    const delta = new Float32Array(geometry.attributes.position.count * 3)
+    const rest = closed.attributes[key].array
+    const raised = open.attributes[key].array
+    for (let i = 0; i < rest.length; i++) delta[delta.length - rest.length + i] = raised[i] - rest[i]
+    geometry.setAttribute(key === 'position' ? 'jaw' : 'jawNormal', new THREE.BufferAttribute(delta, 3))
+  }
+  open.dispose()
   parts.forEach(p => p.dispose())
 
   const varieties = Array.from({ length: count }, (_, i) => koiVarieties[i % koiVarieties.length])
@@ -104,7 +148,7 @@ export function createSchool(count: number) {
   }
   const features = varieties.flatMap(v => [coats[v.coat], v.fins])
   geometry.setAttribute('features', new THREE.InstancedBufferAttribute(new Float32Array(features), 2))
-  const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage)
+  const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('swim', swim)
 
   const material = new THREE.MeshStandardMaterial({
@@ -115,7 +159,8 @@ export function createSchool(count: number) {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `
       #include <common>
       attribute float bodyPart;
-      attribute vec3 swim; // phase, amplitude, bend into a turn
+      attribute vec4 swim; // phase, amplitude, bend into a turn, gape
+      attribute vec3 jaw, jawNormal;
       attribute vec2 features;
       attribute vec3 groundColor, patchColor, accentColor;
       varying vec3 skin;
@@ -124,6 +169,7 @@ export function createSchool(count: number) {
       flat varying float part, variety, coat;
     `).replace('#include <beginnormal_vertex>', `
       #include <beginnormal_vertex>
+      objectNormal += jawNormal * swim.w;
       float tail = clamp((0.35-position.z)/1.25, 0.0, 1.0);
       float phase = swim.x + 4.4*position.z;
       float swing = swim.y*sin(phase) + swim.z;
@@ -149,12 +195,8 @@ export function createSchool(count: number) {
           transformed.z += (0.045*cos(stroke) - 0.14*sign(position.x)*swim.z)*tip;
         }
       }
+      transformed += jaw * swim.w;
       transformed.x += bend;
-    `).replace('#include <project_vertex>', `
-      #include <project_vertex>
-      // Stagger the school's depth bands when they cross at a meal. Preserve
-      // each fish's own depth ordering and its projected feeding position.
-      gl_Position.z = mix(gl_Position.w, gl_Position.z, pow(0.82, float(gl_InstanceID)));
     `)
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
@@ -198,6 +240,13 @@ export function createSchool(count: number) {
         diffuseColor.a *= 1.0-finUv.y*(0.38-0.16*ray);
       } else if (part == 2.0) pigment = vec3(0.22,0.16,0.076);
       else if (part == 3.0) pigment = vec3(0.006,0.009,0.010);
+      else if (part == 4.0) {
+        // Carry the individual coat up to the lip. Only the inner fold
+        // picks up a little warmth, fading into the corners of the mouth.
+        float fold = smoothstep(0.39,0.65,finUv.y) * (1.0-smoothstep(0.025,0.042,abs(skin.x)));
+        vec3 lining = mix(ground * vec3(0.61,0.40,0.34), vec3(0.068,0.026,0.018), 0.69);
+        pigment = mix(pigment,lining,fold);
+      }
       diffuseColor.rgb = pigment;
     `)
   }

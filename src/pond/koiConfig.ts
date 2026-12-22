@@ -11,9 +11,9 @@ export type KoiConfig = {
   swimSpeed: number
   fedSpeedBoost: number
   foodAttraction: number
-  foodLifespanMs: number
-  /** how fast one nibbling fish drains a pellet (mass/sec). Lower = food lingers. */
-  eatRatePerSec: number
+  /** Seconds for a single bite and for uneaten feed to become waterlogged. */
+  biteDuration: number
+  pelletLifetime: number
   pelletsPerClick: number
 
   weights: {
@@ -61,9 +61,8 @@ export const koiConfig: KoiConfig = {
   swimSpeed: 0.62,
   fedSpeedBoost: 1.9,
   foodAttraction: 1.85,
-  /** ms after a fish reaches the food before uneaten pellets fade (was ~13s). */
-  foodLifespanMs: 4300,
-  eatRatePerSec: 1.85,
+  biteDuration: 0.86,
+  pelletLifetime: 20,
   pelletsPerClick: 7,
 
   weights: {
@@ -78,14 +77,14 @@ export const koiConfig: KoiConfig = {
     cohesion: 1.7,
     alignment: 1.25,
     arrive: 1.5,
-    eat: 0.6, // mouth reach at the current fish scale
+    eat: 0.21, // suction distance measured from the lips
   },
 
   waterWidth: 64,
   waterDepth: 38,
   swimHalfWidth: 11,
   swimHalfDepth: 4.5,
-  pelletSize: 0.078,
+  pelletSize: 0.046,
   cameraAngle: 'angled',
 
   limits: {

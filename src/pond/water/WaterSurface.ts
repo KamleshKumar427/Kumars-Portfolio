@@ -31,9 +31,9 @@ const normalsFragment = /* glsl */ `
   uniform int kickCount;
   uniform vec3 kicks[${MAX_FISH}];
   uniform float aspect, time;
-  uniform bool night;
+  uniform float night;
   uniform int wakeCount;
-  uniform vec3 wakes[${MAX_WAKES}];
+  uniform vec4 wakes[${MAX_WAKES}];
   ${surfWaves}
 
   void main() {
@@ -65,13 +65,14 @@ const normalsFragment = /* glsl */ `
     slope += 0.0011 * (c + 1.9*longWave*cos(swell))
            * cos(dot(p,c) + 1.9*sin(swell) + time*1.03);
     slope = slope * direction * 0.36;
-    if (night) {
+    if (night > 0.0) {
       // Long, low wind ripples break up the reflected branches.
       vec2 q = ripplePosition * scale;
       float wind = dot(q, vec2(11.0, 126.0)) + 2.4*sin(8.0*q.x - time*0.36) - time*1.1;
       float capillary = dot(q, vec2(-16.0, 198.0)) + 1.9*sin(10.0*q.x + 3.8*q.y) - time*1.45;
       float breeze = 0.029 + 0.017*sin(6.0*q.x + 2.0*sin(4.0*q.y) - time*0.24);
-      slope = 0.44*slope + vec2(0.10, 1.0)*breeze*(cos(wind) + 0.29*cos(capillary));
+      vec2 ripples = vec2(0.10, 1.0)*breeze*(cos(wind) + 0.29*cos(capillary));
+      slope = mix(slope, 0.44*slope + ripples, night);
     }
 
     // A rounded trough and a steeper crest tilt the daylight and the
@@ -83,13 +84,13 @@ const normalsFragment = /* glsl */ `
     // Work in physical coordinates so rings stay round on a wide screen.
     for (int i=0; i<${MAX_WAKES}; ++i) {
       if (i >= wakeCount) break;
-      vec3 wake = wakes[i];
+      vec4 wake = wakes[i];
       vec2 offset = (position - wake.xy * vec2(aspect, 1.0)) * scale;
       float r = length(offset);
       float front = r - 0.215 * wake.z;
       float width = 0.026 + 0.020 * wake.z;
       float envelope = exp(-front*front/(width*width) - 1.45*wake.z);
-      float ripple = 0.16 * smoothstep(0.0, 0.08, wake.z) * envelope * sin(155.0*front);
+      float ripple = 0.16 * wake.w * smoothstep(0.0, 0.08, wake.z) * envelope * sin(155.0*front);
       slope += offset / max(r, 0.001) * ripple;
     }
     // The two spare channels carry height and vertical velocity. Exchange
@@ -189,19 +190,19 @@ export class WaterSurface {
   private light = target(THREE.UnsignedByteType)
   private camera = new THREE.Camera()
   private scene = new THREE.Scene()
-  private wakes: { x: number; y: number; start: number }[] = []
+  private wakes: { x: number; y: number; strength: number; start: number }[] = []
   readonly start: number
   private extent = new THREE.Vector2()
   private waveMaterial = new THREE.ShaderMaterial({
     vertexShader: flatVertex, fragmentShader: normalsFragment,
     uniforms: {
-      extent: { value: this.extent }, aspect: { value: 1 }, time: { value: 0 }, night: { value: false },
+      extent: { value: this.extent }, aspect: { value: 1 }, time: { value: 0 }, night: { value: 0 },
       previousSurface: { value: null }, cell: { value: new THREE.Vector2() },
       waveStep: { value: 0 }, retention: { value: 0 },
       kickCount: { value: 0 },
       kicks: { value: Array.from({ length: MAX_FISH }, () => new THREE.Vector3()) },
       wakeCount: { value: 0 },
-      wakes: { value: Array.from({ length: MAX_WAKES }, () => new THREE.Vector3()) },
+      wakes: { value: Array.from({ length: MAX_WAKES }, () => new THREE.Vector4()) },
     },
     depthTest: false, depthWrite: false,
   })
@@ -243,9 +244,9 @@ export class WaterSurface {
     waves.kicks.value[waves.kickCount.value++].set(x, y, strength)
   }
 
-  tap(x: number, y: number) {
+  tap(x: number, y: number, strength = 1) {
     if (this.wakes.length === MAX_WAKES) this.wakes.shift()
-    this.wakes.push({ x, y, start: performance.now() })
+    this.wakes.push({ x, y, strength, start: performance.now() })
   }
 
   render(
@@ -253,7 +254,7 @@ export class WaterSurface {
     dt: number, depth: number, keyLight: THREE.Vector3,
   ) {
     const now = performance.now()
-    const night = display.uniforms.darkMode.value > 0.5
+    const night = display.uniforms.darkMode.value
     while (this.wakes.length && now - this.wakes[0].start > WAKE_SECONDS * 1000) this.wakes.shift()
     const waves = this.waveMaterial.uniforms
     waves.night.value = night
@@ -266,7 +267,7 @@ export class WaterSurface {
     display.uniforms.waveTime.value = waves.time.value
     waves.wakeCount.value = this.wakes.length
     this.wakes.forEach((wake, i) => {
-      waves.wakes.value[i].set(wake.x, wake.y, (now-wake.start)/1000)
+      waves.wakes.value[i].set(wake.x, wake.y, (now-wake.start)/1000, wake.strength)
     })
     this.quad.visible = true
     this.grid.visible = false
@@ -278,7 +279,7 @@ export class WaterSurface {
     this.normals = this.nextNormals
     this.nextNormals = previous
 
-    if (night) {
+    if (night > 0) {
       if (!this.nightSky) {
         this.nightSky = new THREE.TextureLoader().load(nightPinesUrl, () => {
           this.skyLoadedAt = performance.now()
@@ -286,7 +287,8 @@ export class WaterSurface {
       }
       display.uniforms.nightSky.value = this.nightSky
       display.uniforms.skyDetail.value = THREE.MathUtils.clamp((now - this.skyLoadedAt) / 350, 0, 1)
-    } else {
+    }
+    if (night < 1) {
       this.lightMaterial.uniforms.normals.value = this.normals.texture
       this.lightMaterial.uniforms.depth.value = depth
       this.lightMaterial.uniforms.light.value.copy(keyLight)

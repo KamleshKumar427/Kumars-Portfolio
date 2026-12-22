@@ -12,13 +12,13 @@ type Props = {
   epoch: number
   active: boolean
   reduced?: boolean
-  dark: boolean
+  night: RefObject<number>
   feedQueue: RefObject<{ x: number; y: number }[]>
   onImpact: () => void
-  onReady: () => void
+  onReady: (liveWater: boolean) => void
 }
 
-export default function PondCanvas({ cfg, epoch, active, reduced, dark, feedQueue, onImpact, onReady }: Props) {
+export default function PondCanvas({ cfg, epoch, active, reduced, night, feedQueue, onImpact, onReady }: Props) {
   const cameraPosition: [number, number, number] =
     cfg.cameraAngle === 'topdown' ? [0, 11, 0.001] : [0, 7.6, 5.6]
 
@@ -32,7 +32,7 @@ export default function PondCanvas({ cfg, epoch, active, reduced, dark, feedQueu
       onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
     >
       <Suspense fallback={null}>
-        <PondScene epoch={epoch} cfg={cfg} reduced={reduced} dark={dark} feedQueue={feedQueue} onImpact={onImpact} onReady={onReady} />
+        <PondScene epoch={epoch} cfg={cfg} reduced={reduced} night={night} feedQueue={feedQueue} onImpact={onImpact} onReady={onReady} />
       </Suspense>
     </Canvas>
   )
