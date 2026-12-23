@@ -43,7 +43,7 @@ export function InkCursor({ within = 'hero', className = 'ink-cursor', glide = 0
     const onMove = (e: PointerEvent) => {
       targetX = e.clientX
       targetY = e.clientY
-      dab.classList.toggle('is-over-control', Boolean((e.target as Element).closest('button, a, input')))
+      dab.classList.toggle('is-over-control', Boolean((e.target as Element).closest('button, a, input, .pond-controls')))
       if (!visible) {
         visible = true
         // jump the dab to the pointer on first appearance (no glide-in from corner)

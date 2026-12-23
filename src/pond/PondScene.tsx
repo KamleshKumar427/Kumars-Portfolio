@@ -11,7 +11,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import type { KoiConfig } from './koiConfig'
-import { createBoids, stepBoids, type Lure, type Shade } from './boids'
+import { createBoids, shallows, stepBoids, waterUnder, type Lure, type Shade } from './boids'
 import type { PondLight } from './daylight'
 import { PondWater, schoolLayer } from './PondWater'
 import type { WaterSurface } from './water/WaterSurface'
@@ -20,6 +20,8 @@ import { koiVarieties } from './varieties'
 import { biteOpening, createPellet, drift, scatter, stepBite } from './feeding'
 import { createFeedGrain } from './feedGrain'
 import { float, pointedAt, type Body, type Box } from './names'
+import { airborne, clearance, leapPose, stepLeaps } from './leap'
+import { createDrop, stepDrop, throwDrops } from './spray'
 
 /** Screen positions run from -1 to 1. A tap drops a handful, a drag a grain at a time. */
 export type Tap = { x: number; y: number; grains?: number }
@@ -36,7 +38,10 @@ type Props = {
   tags: RefObject<HTMLElement | null>
   /** The first few seconds, when every koi shows its name. */
   meeting: boolean
+  /** The introduction is over, so the koi may leap. */
+  settled: boolean
   onImpact: () => void
+  onSplash: () => void
   onMeal: (fish: number, left: number) => void
   onReady: (liveWater: boolean) => void
 }
@@ -59,34 +64,67 @@ const feedRay = new THREE.Raycaster()
 const handPoint = new THREE.Vector3()
 const lastHand = new THREE.Vector3()
 const bodyPoint = new THREE.Vector3()
+const still = new THREE.Vector3()
+const upward = new THREE.Vector3(0, 1, 0)
+/** Enough water for a take-off and the landing after it. */
+const maxDrops = 150
 /** Seconds a name stays after the pointer has left its koi. */
 const linger = 0.6
 const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02)
 
-function framedConfig(cfg: KoiConfig, viewport: { width: number; height: number }) {
+const spine = new THREE.Vector3(), across = new THREE.Vector3(), middle = new THREE.Vector3()
+/** Work out how the still water shows a koi above it, and return how well this view
+ * of the koi can stand in for the other one. Head-on it is too short to stretch. */
+function mirror(water: WaterSurface, koi: THREE.Object3D, size: number, camera: THREE.Camera, aspect: number) {
+  // The middle on screen, then a step along the spine and one across it. A body
+  // is round, so each view of it shows its full width, the lower one upside down.
+  const look = (side: 1 | -1) => {
+    middle.copy(koi.position)
+    if (side < 0) middle.y = 0.04 - middle.y
+    spine.set(0, 0, 0.5 * size).applyQuaternion(koi.quaternion)
+    spine.y *= side
+    across.copy(middle).sub(camera.position).cross(spine).setLength(0.2 * size * side)
+    const on = (point: THREE.Vector3) => { point.project(camera); return [(1 + point.x) / 2, (1 + point.y) / 2] }
+    const [ax, ay] = on(spine.add(middle)), [bx, by] = on(across.add(middle)), [x, y] = on(middle)
+    return [x, y, ax - x, ay - y, bx - x, by - y]
+  }
+  // Undo the twin's own two steps, then take the koi's instead.
+  const [x, y, ax, ay, bx, by] = look(1)
+  const [tx, ty, cx, cy, dx, dy] = look(-1)
+  const area = cx * dy - dx * cy, keep = Math.sign(area || 1) * Math.max(Math.abs(area), 1e-4)
+  water.twinAt.set(x, y, tx, ty)
+  water.twinMap.set(ax * dy - bx * cy, ay * dy - by * cy, bx * cx - ax * dx, by * cx - ay * dx).divideScalar(keep)
+  return THREE.MathUtils.smoothstep(Math.hypot(ax * aspect, ay) / Math.hypot(cx * aspect, cy), 0.45, 0.8)
+}
+
+const offshore = new THREE.Vector3()
+function framedConfig(cfg: KoiConfig, viewport: { width: number; height: number }, camera: THREE.Camera) {
   return {
     ...cfg,
+    water: waterUnder(camera, viewport.width / viewport.height),
     swimHalfWidth: Math.min(cfg.swimHalfWidth, viewport.width * 0.46),
     swimHalfDepth: Math.min(cfg.swimHalfDepth, viewport.height * 0.48),
   }
 }
 
-export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand, tags, meeting, onImpact, onMeal, onReady }: Props) {
+export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand, tags, meeting, settled, onImpact, onSplash, onMeal, onReady }: Props) {
   const ambient = useRef<THREE.AmbientLight>(null)
   const key = useRef<THREE.DirectionalLight>(null)
   const fill = useRef<THREE.DirectionalLight>(null)
   const sky = useRef<THREE.HemisphereLight>(null)
   const fishRef = useRef<THREE.InstancedMesh>(null)
   const pelletRef = useRef<THREE.InstancedMesh>(null)
+  const sprayRef = useRef<THREE.InstancedMesh>(null)
   const surfaceRef = useRef<WaterSurface | null>(null)
   const drawn = useRef<boolean | null>(null)
   const liveWater = useThree(({ gl }) => gl.extensions.has('EXT_color_buffer_float')) && !reduced
   const getScene = useThree(state => state.get)
   const viewport = useThree(state => state.viewport)
-  const swimArea = useMemo(() => framedConfig(cfg, viewport), [cfg, viewport])
+  const camera = useThree(state => state.camera)
+  const swimArea = useMemo(() => framedConfig(cfg, viewport, camera), [cfg, viewport, camera])
   // Seed inside the visible water. Resizing updates the steering bounds while
   // the same individuals continue swimming toward their current food.
-  const boids = useMemo(() => createBoids(framedConfig(cfg, getScene().viewport)), [cfg, getScene])
+  const boids = useMemo(() => createBoids(framedConfig(cfg, getScene().viewport, getScene().camera)), [cfg, getScene])
   const school = useMemo(() => createSchool(cfg.fishCount), [cfg.fishCount])
   const grain = useMemo(() => createFeedGrain(), [])
 
@@ -102,6 +140,8 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
 
   const pellets = useMemo(() => Array.from({ length: cfg.limits.maxPellets }, createPellet), [cfg])
   const nextGrain = useRef(0)
+  const drops = useMemo(() => Array.from({ length: maxDrops }, createDrop), [])
+  const leaping = useRef({ wait: 1.8, last: -1 })
   const lure = useRef<Lure>({ x: 0, z: 0, pull: 0 })
   const named = useRef({ koi: -1, left: 0 })
   const bodies = useMemo<Body[]>(() => boids.map(() => ({ noseX: 0, noseY: 0, tailX: 0, tailY: 0, half: 0 })), [boids])
@@ -124,6 +164,11 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
   }, [cfg.limits.maxPellets])
 
   function feed(x: number, z: number, grains: number) {
+    // Food thrown at the rock slides off into the water.
+    for (let i = 0; i < 60 && shallows(swimArea, x, z, offshore) > 0.6; i++) {
+      x += 0.1 * offshore.x
+      z += 0.1 * offshore.z
+    }
     // When several taps overlap, reuse the oldest slots in order. Never
     // recycle a grain that is currently in a fish’s mouth.
     let dropped = 0
@@ -176,6 +221,7 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
 
     for (let i = 0; i < pellets.length; i++) {
       const p = pellets[i]
+      if (p.active && !p.taken) p.pos.addScaledVector(offshore, 1.2 * dt * shallows(swimArea, p.pos.x, p.pos.z, offshore))
       if (drift(p, dt, t + i * 0.7, cfg.pelletLifetime)) {
         impactPoint.copy(p.pos).project(state.camera)
         surfaceRef.current?.tap((1 + impactPoint.x) / 2, (1 + impactPoint.y) / 2)
@@ -202,6 +248,9 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
     if (under(middle + 0.36, 0.82)) text.current.width = Math.abs(impactPoint.x - text.current.x)
     // The line wraps on a phone, and its koi are larger for the space.
     if (under(middle, aspect < 0.8 ? 0.57 : 0.63)) text.current.depth = Math.abs(impactPoint.z - text.current.z)
+    // Nobody leaps while there is something to eat.
+    if (settled && !reduced && !pellets.some(p => p.active)) stepLeaps(leaping.current, boids, swimArea, text.current, dt)
+    surfaceRef.current?.leaperShadow.set(0, 0, 0, 0)
     stepBoids(boids, pellets, dt * lerp(1, 0.82, n), swimArea, reduced, lure.current, text.current)
     const fish = fishRef.current
     if (fish) {
@@ -216,14 +265,16 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
         const amplitude = 0.045 + 0.13 * thrust
         const gape = b.bite ? biteOpening(b.progress) : 0
         school.swim.setXYZW(i, b.phase, amplitude, curve, gape)
+        const pose = b.leap && leapPose(b.leap)
+        school.arch.setX(i, pose ? pose.arch : 0)
 
         // Tip the nose through the surface while the tail stays submerged.
         const bob = 0.022 * Math.sin(t * 0.9 + b.bobPhase)
         const lift = b.lift * (reduced ? 0.55 : 1)
         const height = -0.26 * size + (bob - 0.03) * (1 - lift) - b.depth
-        const pitch = -feedingPitch * lift + 0.024 * gape
+        const pitch = -feedingPitch * lift + 0.024 * gape + (pose ? pose.pitch : 0)
         dummy.position.set(b.pos.x, height, b.pos.z)
-        dummy.rotation.set(pitch, b.heading, Math.sin(b.phase) * 0.028 - 0.42 * curve, 'YXZ')
+        dummy.rotation.set(pitch, b.heading, Math.sin(b.phase) * 0.028 - 0.42 * curve + (pose ? pose.roll : 0), 'YXZ')
         dummy.scale.set(size * variety.girth, size, size)
         dummy.updateMatrix()
         fish.setMatrixAt(i, dummy.matrix)
@@ -244,8 +295,40 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
           const emerged = lips.y > 0.02
           if (b.emerged !== emerged) {
             b.emerged = emerged
+            if (b.leap) throwDrops(drops, emerged ? 26 : 16, lips, 0.7, emerged ? 3.6 : 2.4, emerged ? b.vel : still)
             lips.project(state.camera)
-            surfaceRef.current.tap((1 + lips.x) / 2, (1 + lips.y) / 2, 0.52)
+            surfaceRef.current.tap((1 + lips.x) / 2, (1 + lips.y) / 2, b.leap ? 1 : 0.52)
+          }
+          if (b.leap) {
+            const { x, z } = b.pos, water = surfaceRef.current
+            // The body follows the nose. Coming down, all of its weight lands at once.
+            const out = height > 0.02
+            if (b.leap.out !== out) {
+              b.leap.out = out
+              throwDrops(drops, out ? 24 : 80, impactPoint.set(x, 0.04, z), out ? 0.8 : 1.5, out ? 2.9 : 4.1, out ? b.vel : still)
+              impactPoint.project(state.camera)
+              water.tap((1 + impactPoint.x) / 2, (1 + impactPoint.y) / 2, out ? 1.25 : 1.6)
+              if (!out) {
+                b.leap.plunge = 1
+                onSplash()
+              }
+            } else if (out && Math.random() < 50 * dt) {
+              // Water still runs off the tail.
+              throwDrops(drops, 1, bodyPoint.set(0, 0, -0.6).applyMatrix4(dummy.matrix), 0.25, 0.3, b.vel)
+            }
+            if (airborne(b.leap)) {
+              const up = Math.max(0, height)
+              const onWater = (along: number) => {
+                bodyPoint.set(0, 0, along).applyMatrix4(dummy.matrix)
+                const over = Math.max(0, bodyPoint.y)
+                return bodyPoint.set(bodyPoint.x - slope[0] * over, 0.02, bodyPoint.z + slope[1] * over).project(state.camera)
+              }
+              const nose = onWater(0.5), noseX = nose.x, noseY = nose.y, tail = onWater(-0.62)
+              water.leaper.set((1 + noseX) / 2, (1 + noseY) / 2, (1 + tail.x) / 2, (1 + tail.y) / 2)
+              const left = bodyPoint.set(x, 0.02, z).project(state.camera).x
+              const wide = (bodyPoint.set(x + size, 0.02, z).project(state.camera).x - left) * aspect / 2
+              water.leaperShadow.set(0.105 * wide, 0.62 * clearance(b.depth, size), up, mirror(water, dummy, size, state.camera, aspect))
+            }
           }
           // Project the centre of the moving fan, using the same travelling
           // bend as the skin. A hard kick displaces more water than a glide.
@@ -254,11 +337,15 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
           const offset = ((0.35 - z) / 1.25) ** 2 * (amplitude * Math.sin(beat) + curve)
           tailPoint.set(offset, 0, z).applyMatrix4(dummy.matrix).project(state.camera)
           // A tail deep below barely marks the surface.
-          const strength = thrust * (0.45 + 0.55 * Math.cos(beat) ** 2) * Math.exp(-2.2 * b.depth)
-          surfaceRef.current.kick((1 + tailPoint.x) / 2, (1 + tailPoint.y) / 2, strength)
+          const strength = thrust * (0.45 + 0.55 * Math.cos(beat) ** 2) * Math.exp(-2.2 * Math.abs(b.depth))
+          if (b.leap && b.leap.plunge > 0.05) {
+            tailPoint.set(b.pos.x, 0.02, b.pos.z).project(state.camera)
+            surfaceRef.current.kick((1 + tailPoint.x) / 2, (1 + tailPoint.y) / 2, 4 * b.leap.plunge)
+          } else surfaceRef.current.kick((1 + tailPoint.x) / 2, (1 + tailPoint.y) / 2, strength)
         }
       }
       school.swim.needsUpdate = true
+      school.arch.needsUpdate = true
       fish.instanceMatrix.needsUpdate = true
     }
 
@@ -307,6 +394,25 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
         style.setProperty('--line', `${Math.hypot(toX, toY).toFixed(1)}px`)
         style.setProperty('--lean', `${Math.atan2(toY, toX).toFixed(3)}rad`)
       })
+    }
+
+    const spray = sprayRef.current
+    if (spray) {
+      let flying = 0
+      for (const d of drops) {
+        if (d.size === 0) continue
+        stepDrop(d, dt)
+        if (d.size === 0) continue
+        // A falling drop draws out along its path.
+        const speed = d.vel.length()
+        dummy.position.copy(d.pos)
+        dummy.quaternion.setFromUnitVectors(upward, bodyPoint.copy(d.vel).divideScalar(speed || 1))
+        dummy.scale.set(d.size, d.size * (1 + 0.55 * speed), d.size)
+        dummy.updateMatrix()
+        spray.setMatrixAt(flying++, dummy.matrix)
+      }
+      spray.count = flying
+      spray.instanceMatrix.needsUpdate = true
     }
 
     const pm = pelletRef.current
@@ -365,6 +471,11 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
           drawn.current = liveWater
           onReady(liveWater)
         }} />
+
+      <instancedMesh name="Spray" ref={sprayRef} layers={liveWater ? schoolLayer : 0} args={[undefined, undefined, maxDrops]} frustumCulled={false}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial color="#dfe9ea" roughness={0.1} transparent opacity={0.58} />
+      </instancedMesh>
 
       <instancedMesh name="Floating food" ref={pelletRef} layers={liveWater ? schoolLayer : 0} args={[grain.geometry, grain.material, cfg.limits.maxPellets]} frustumCulled={false} />
     </>

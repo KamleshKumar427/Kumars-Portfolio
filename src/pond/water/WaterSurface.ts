@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import graniteUrl from '../../assets/granite-bed.webp'
+import { bakeBed, plate } from './bedShape'
 import nightPinesUrl from '../../assets/night-pines.webp'
 import { waterBed } from './waterBed'
 import { surfWaves } from './surfWaves'
@@ -8,7 +9,7 @@ import { koiConfig, wakeLimits } from '../koiConfig'
 // Both maps cover a margin outside the screen. A ray through the edge of
 // the surface can see a patch of the bed beyond the viewport.
 const MARGIN = 0.74
-const MAX_WAKES = 12
+export const MAX_WAKES = 12
 // Every koi stirs the water with its tail, and the visitor with a fingertip.
 const MAX_KICKS = koiConfig.fishCount + 1
 const WAKE_SECONDS = 2.25
@@ -136,7 +137,7 @@ const lightVertex = /* glsl */ `
     vec3 ray = refract(-light, normal, 1.0/1.333);
     vec2 point = (uv - 0.5) * extent + 0.5 * vec2(aspect, 1.0);
     vec2 slope = ray.xy / -ray.z;
-    vec2 bed = uv + slope * bedIntersection(point, slope, depth, aspect) / extent;
+    vec2 bed = uv + slope * max(0.0, bedIntersection(point, slope, slope, depth, aspect)) / extent;
     sheet = uv;
     gl_Position = vec4(bed * 2.0 - 1.0, 0.0, 1.0);
   }
@@ -159,17 +160,34 @@ function target(type: THREE.TextureDataType, mipmaps = false) {
   })
 }
 
+/** Half floats, so the slopes stay smooth and every phone can filter them. */
+function bedTexture() {
+  const { data, wide, tall } = bakeBed()
+  const texture = new THREE.DataTexture(Uint16Array.from(data, THREE.DataUtils.toHalfFloat), wide, tall, THREE.RGBAFormat, THREE.HalfFloatType)
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 export function waterUniforms() {
   return {
     waveTime: { value: 0 },
     surfaceNormals: { value: null },
     bedLight: { value: null },
     graniteBed: { value: null },
+    bedShape: { value: null },
+    bedPlate: { value: new THREE.Vector4() },
     bedDetail: { value: 0 },
     pines: { value: null },
     pineDetail: { value: 0 },
     waterExtent: { value: new THREE.Vector2(1, 1) },
     bedTexel: { value: new THREE.Vector2() },
+    wakeCount: { value: 0 },
+    wakes: { value: Array.from({ length: MAX_WAKES }, () => new THREE.Vector4()) },
+    leaper: { value: new THREE.Vector4() },
+    leaperShadow: { value: new THREE.Vector4() },
+    twinAt: { value: new THREE.Vector4() },
+    twinMap: { value: new THREE.Vector4() },
   }
 }
 
@@ -182,6 +200,8 @@ export class WaterSurface {
   private granite = new THREE.TextureLoader().load(graniteUrl, () => {
     this.bedLoadedAt = performance.now()
   })
+  private shape = bedTexture()
+  private plate = new THREE.Vector4()
   private normals = target(THREE.HalfFloatType)
   private nextNormals = target(THREE.HalfFloatType)
   private hasHistory = false
@@ -190,6 +210,14 @@ export class WaterSurface {
   private scene = new THREE.Scene()
   private wakes: { x: number; y: number; strength: number; start: number }[] = []
   readonly start: number
+  /** A koi in the air: its shadow on the water from nose to tail, in screen units,
+   * then how wide and dark that is, how high the koi is, and how clearly it is mirrored. */
+  readonly leaper = new THREE.Vector4()
+  readonly leaperShadow = new THREE.Vector4()
+  /** Its mirror image: the middle of the koi and of its twin, and how to turn a step
+   * across the twin into a step across the koi (a 2x2 matrix, by columns). */
+  readonly twinAt = new THREE.Vector4()
+  readonly twinMap = new THREE.Vector4()
   private extent = new THREE.Vector2()
   private waveMaterial = new THREE.ShaderMaterial({
     vertexShader: flatVertex, fragmentShader: normalsFragment,
@@ -208,6 +236,7 @@ export class WaterSurface {
     vertexShader: lightVertex, fragmentShader: lightFragment,
     uniforms: {
       extent: { value: this.extent }, normals: { value: this.normals.texture },
+      bedShape: { value: this.shape }, bedPlate: { value: this.plate },
       aspect: { value: 1 }, depth: { value: 0 }, light: { value: new THREE.Vector3() }, pixels: { value: new THREE.Vector2() },
     },
     transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
@@ -226,6 +255,8 @@ export class WaterSurface {
     this.extent.set(aspect + 2*MARGIN, 1 + 2*MARGIN)
     this.waveMaterial.uniforms.aspect.value = aspect
     this.lightMaterial.uniforms.aspect.value = aspect
+    const { u, v, wide, tall } = plate(aspect)
+    this.plate.set(u, v, wide, tall)
     const ratio = this.extent.x / this.extent.y
     const h = Math.min(760, Math.ceil(height * 0.86), Math.round(1180 / ratio))
     this.light.setSize(Math.round(h * ratio), h)
@@ -291,8 +322,16 @@ export class WaterSurface {
       renderer.render(this.scene, this.camera)
     }
 
+    display.uniforms.wakes.value = waves.wakes.value
+    display.uniforms.wakeCount.value = this.wakes.length
+    display.uniforms.leaper.value.copy(this.leaper)
+    display.uniforms.leaperShadow.value.copy(this.leaperShadow)
+    display.uniforms.twinAt.value.copy(this.twinAt)
+    display.uniforms.twinMap.value.copy(this.twinMap)
     display.uniforms.surfaceNormals.value = this.normals.texture
     display.uniforms.graniteBed.value = this.granite
+    display.uniforms.bedShape.value = this.shape
+    display.uniforms.bedPlate.value = this.plate
     display.uniforms.bedDetail.value = THREE.MathUtils.clamp((now - this.bedLoadedAt) / 300, 0, 1)
     display.uniforms.bedLight.value = this.light.texture
     display.uniforms.waterExtent.value.copy(this.extent)
@@ -302,6 +341,7 @@ export class WaterSurface {
   dispose() {
     this.pines.dispose()
     this.granite.dispose()
+    this.shape.dispose()
     this.light.dispose()
     this.normals.dispose()
     this.nextNormals.dispose()

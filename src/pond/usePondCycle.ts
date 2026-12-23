@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clockFace, createLight, lightAt, pace, travel, wrapHour, type Trip } from './daylight'
+import { clockFace, createLight, dayStart, lightAt, onLine, pace, partAt, travel, wrapHour, type Trip } from './daylight'
 
-const NOON = 12
-const MIDNIGHT = 24
-/** On arrival the sun runs a few hours ahead, so the visitor sees the dial and
+/** On arrival the sun runs a few hours ahead, so the visitor sees it and
  * the light move together. */
 const greeting = { seconds: 4.5, hours: 3.6 }
 
@@ -11,37 +9,37 @@ const greeting = { seconds: 4.5, hours: 3.6 }
  * with the light already doing something. */
 const openingHour = (dark: boolean) => (dark ? 22.6 : 9.4)
 
-/** One clock drives the dial, the lights and the water. Frame updates stay out
+/** One clock drives the sun on its line, the lights and the water. Frame updates stay out
  * of React so a sunrise never restarts the school or the sound. */
 export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolean, reduced: boolean) {
-  const dial = useRef<HTMLDivElement>(null)
+  const sky = useRef<HTMLDivElement>(null)
   const hour = useRef(openingHour(pageDark))
   const light = useRef(createLight())
   const backdrop = useRef<HTMLDivElement>(null)
   const trip = useRef<Trip | null>(null)
   const greeted = useRef(0)
-  const [dark, setDark] = useState(pageDark)
   const [choice, setChoice] = useState<'default' | 'playing' | 'paused'>('default')
   const playing = choice === 'playing' || (choice === 'default' && !reduced)
 
   const show = useCallback(() => {
     const { night } = lightAt(hour.current, light.current)
     if (backdrop.current) backdrop.current.style.opacity = String(night)
-    // On a trip the switch already shows where it is going.
-    if (!trip.current) setDark(night >= 0.5)
-    const el = dial.current
+    const el = sky.current
     if (!el) return
     const { time, name } = clockFace(hour.current)
-    // Noon at the top, midnight at the bottom, sunrise and sunset level.
-    el.style.setProperty('--turn', `${(wrapHour(hour.current) - 12) * 15}deg`)
+    const at = onLine(hour.current) - dayStart
+    el.style.setProperty('--at', String(at / 24))
+    el.style.setProperty('--high', String(-Math.cos(hour.current * Math.PI / 12)))
     el.style.setProperty('--night', String(night))
-    el.toggleAttribute('data-moving', trip.current !== null)
+    // The moon slips out at the right end of the line and in again at the left.
+    el.style.setProperty('--there', String(Math.min(1, 3 * at, 3 * (24 - at))))
+    // On a trip the word it is going to lights up at once.
+    const part = partAt(trip.current?.to ?? hour.current)
+    el.querySelectorAll('.pond-parts button').forEach((word, i) => word.setAttribute('aria-pressed', String(i === part)))
     if (el.dataset.time === time) return
     el.dataset.time = time
-    el.querySelector('[data-clock]')!.textContent = time
-    el.querySelector('[data-phase]')!.textContent = name
     const range = el.querySelector('input')!
-    range.value = String(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)))
+    range.value = String(60 * dayStart + 10 * Math.floor(6 * at + 1e-6))
     range.setAttribute('aria-valuetext', `${time}, ${name}`)
   }, [])
 
@@ -88,31 +86,27 @@ export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolea
   /** Hold the pond at one moment, as when the visitor drags the sun. */
   const hold = useCallback((at: number) => {
     trip.current = null
-    hour.current = wrapHour(at)
+    hour.current = Math.min(dayStart + 23.7, Math.max(dayStart + 0.3, at))
     setChoice('paused')
     show()
   }, [show])
 
-  /** Time runs forward, so night always arrives through a sunset. Pressed again
-   * on the way, it turns back to where it came from. */
-  function toggleTheme() {
-    const on = trip.current
-    if (on) {
-      trip.current = { to: on.to - 12 * Math.sign(on.to - hour.current), speed: on.speed }
-      setDark(!dark)
-      return
-    }
-    hour.current = wrapHour(hour.current)
-    let to = dark ? NOON : MIDNIGHT
-    if (to <= hour.current) to += 24
+  /** Send the sun along the line to another hour, through everything between.
+   * Round the clock it may pass midnight, so dawn follows the night. */
+  function goTo(to: number, round = false) {
     if (reduced) { hold(to); return }
+    hour.current = onLine(hour.current)
+    if (round) {
+      const ahead = wrapHour(to - hour.current)
+      to = hour.current + (ahead <= 13 ? ahead : ahead - 24)
+    }
+    trip.current = { to, speed: trip.current?.speed ?? (playing ? pace(hour.current) : 0) }
     setChoice('paused')
-    setDark(!dark)
-    trip.current = { to, speed: playing ? pace(hour.current) : 0 }
+    show()
   }
 
   return {
-    dial, light, hour, backdrop, playing, dark, hold, toggleTheme,
+    sky, light, hour, backdrop, playing, hold, goTo,
     togglePlay: () => { trip.current = null; setChoice(playing ? 'paused' : 'playing') },
   }
 }

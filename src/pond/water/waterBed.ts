@@ -1,27 +1,30 @@
-// Sunlight and the viewing ray must hit the same shelf as its depth changes.
+import { channelRelief, crest, shelfLevel } from './bedShape'
+
+// Sunlight and the line of sight must meet the same ground, under the water
+// and where the rock stands out of it.
 export const waterBed = /* glsl */ `
-  const float shelfLevel = 1.36;
-  const float channelRelief = 2.32;
+  uniform sampler2D bedShape; // column of water, its slope along the plate, open sky
+  uniform vec4 bedPlate; // where the plate's middle lies, and its size
+  const float shelfLevel = ${shelfLevel.toFixed(3)};
+  const float channelRelief = ${channelRelief.toFixed(3)};
+  const float crest = ${crest.toFixed(3)};
 
   vec2 bedCoord(vec2 point, float aspect) {
-    // Frame the plate in world units, with room beyond the screen for rays
-    // seen at a slant. On a phone keep the rock and the open water in view.
-    vec2 span = vec2(1.5, 1.0) * max(1.0, aspect / 1.5) * 1.82;
-    float framing = -0.036 * (1.0 - smoothstep(0.5, 1.3, aspect));
-    return vec2(0.5 + framing, 0.5) + (point - 0.5 * vec2(aspect, 1.0)) / span;
+    return bedPlate.xy + (point - 0.5 * vec2(aspect, 1.0)) / bedPlate.zw;
   }
 
-  float depthAt(vec2 uv) {
-    // Trace the sloping edge of the granite in the material plate. The silt
-    // channel to its left falls away from the shallow shelf.
-    float ledge = 0.41 + 0.43 * uv.y + 0.023 * sin(13.0 * uv.y);
-    float channel = smoothstep(-0.05, 0.40, ledge - uv.x);
-    return shelfLevel + channel * mix(1.42, channelRelief, smoothstep(0.1, 0.95, uv.y));
-  }
+  float depthAt(vec2 uv) { return textureLod(bedShape, uv, 0.0).r; }
 
-  float bedIntersection(vec2 point, vec2 slope, float shelfDepth, float aspect) {
-    float z = shelfDepth * depthAt(bedCoord(point, aspect));
-    float next = shelfDepth * depthAt(bedCoord(point + slope * z, aspect));
-    return shelfDepth * depthAt(bedCoord(point + slope * mix(z, next, 0.75), aspect));
+  // Go down a ray until it meets the ground: through the air while the rock
+  // stands above the water, then along the bent ray below. Each step is short
+  // enough that a steep flank can't be jumped over.
+  float bedIntersection(vec2 point, vec2 air, vec2 slope, float scale, float aspect) {
+    float z = -crest * scale, care = 1.0 / (1.0 + 1.5*length(slope));
+    for (int i=0; i<8; ++i) {
+      float ground = scale * depthAt(bedCoord(point + (z < 0.0 ? air : slope) * z, aspect));
+      z += (ground - z) * care;
+      if (abs(ground - z) < 0.0015) break;
+    }
+    return z;
   }
 `

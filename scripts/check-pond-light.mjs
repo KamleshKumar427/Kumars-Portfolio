@@ -2,9 +2,11 @@
 // Walks the pond through a whole day and fails if the light ever jumps,
 // goes out of range or disagrees with the clock. Run: node scripts/check-pond-light.mjs
 import assert from 'node:assert/strict'
-import { clockFace, createLight, lightAt, pace, travel, wrapHour } from '../src/pond/daylight.ts'
+import { registerHooks } from 'node:module'
+import { clockFace, createLight, dayParts, lightAt, onLine, pace, partAt, travel, wrapHour } from '../src/pond/daylight.ts'
 import { float, pointedAt } from '../src/pond/names.ts'
-import { wakeLimits } from '../src/pond/koiConfig.ts'
+import { koiConfig, wakeLimits } from '../src/pond/koiConfig.ts'
+import { gravity, leapAt, leapPose, leapSeconds, pickLeap, planLeap, stepLeap, stepLeaps } from '../src/pond/leap.ts'
 
 const flat = light => [light.sun, light.sky, light.zenith, light.glow, light.shallow, light.deep, light.foam,
   light.slope, light.mirror / 15, light.mist, light.night, light.reach].flat()
@@ -42,17 +44,22 @@ near(flat(lightAt(12, createLight())), [1.55, 1.4818, 1.3506, 0.3621, 0.4702, 0.
 near(flat(lightAt(9, createLight())), [1.42, 1.2373, 0.9549, 0.3245, 0.4196, 0.4617, 0.4851, 0.7157, 0.8388, 1, 0.9047, 0.7454, 0.1144, 0.5271, 0.4564, 0.0012, 0.1119, 0.15, 0.9301, 0.9216, 0.8388, -0.5755, 0.3886, 0.1733, 0.08, 0, 1])
 near(flat(lightAt(0, createLight())), [0, 0, 0, 0.0195, 0.0361, 0.072, 0.0331, 0.0802, 0.2086, 0.1095, 0.1981, 0.3813, 0.008, 0.0194, 0.0423, 0.0021, 0.0048, 0.013, 0.0742, 0.1144, 0.1878, -0.86, 0.24, 1, 0, 1, 0])
 
-// The sun and moon switch: slow, always toward its goal, and it lands exactly.
+// The words under the line: each lights up at its own hour, and all day one is lit.
+dayParts.forEach((part, i) => assert.equal(partAt(part.hour), i))
+for (let hour = 0; hour < 24; hour += 0.1) assert(dayParts[partAt(hour)], `no word is lit at ${hour.toFixed(1)}`)
+assert.deepEqual([onLine(3.9), onLine(4), onLine(24)].map(h => +h.toFixed(1)), [27.9, 4, 24])
+
+// Pressing one: slow, always toward its goal, and it lands exactly.
 function ride(from, to, turnBackAfter = Infinity) {
   const trip = { to, speed: 0 }
   let hour = from, seconds = 0
   while (hour !== trip.to) {
     if (seconds >= turnBackAfter) { trip.to = to - 12; turnBackAfter = Infinity }
     const next = travel(trip, hour, 1 / 60)
-    assert(Math.abs(next - hour) < 0.05, 'the switch must not make time jump')
+    assert(Math.abs(next - hour) < 0.05, 'a trip must not make time jump')
     hour = next
     seconds += 1 / 60
-    assert(seconds < 25, 'the switch never arrives')
+    assert(seconds < 25, 'the trip never arrives')
   }
   return seconds
 }
@@ -102,3 +109,91 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1, `names overlap at ${width}px`)))
 }
 console.log('Pond names: every koi answers to the pointer, and no names overlap.')
+
+// Leaps: one smooth path from any depth, clear of the water at the top, nose
+// first both ways, and the koi swims on from where it landed.
+const swimmer = (x, z, heading, more = {}) => ({
+  pos: { x, y: 0, z, addScaledVector(v, k) { this.x += v.x * k; this.z += v.z * k } },
+  vel: { x: 0, z: 0, set(vx, vy, vz) { this.x = vx; this.z = vz }, length() { return Math.hypot(this.x, this.z) } },
+  heading, yawRate: 0, depth: 0.5, length: 1.4, maxSpeed: 0.6, lift: 0, stroke: 0.5, nextRise: 9, leap: null, ...more,
+})
+for (const length of [0.85, 1.4, 1.75]) for (const depth of [0.05, 0.6, 1.5]) for (const pond of [1.5, 5.3]) for (const fps of [20, 60]) {
+  const b = swimmer(0, 0, 1, { length, depth })
+  const leap = b.leap = planLeap(b, pond, 0.8)
+  let top = Infinity, was = depth, wasRise = 0
+  while (b.leap) {
+    stepLeap(b, 1 / fps)
+    const { rise } = leapAt(leap, leap.time), { pitch } = leapPose(leap)
+    assert(Math.abs(b.depth - was) < (leap.climb + 0.5) / fps, 'a leaping koi jumps in height')
+    assert(Math.abs(rise - wasRise) < (gravity * 4.5) / fps + 0.01, 'a leaping koi jolts')
+    assert(Math.abs(pitch) < 1.15 && pitch * rise <= 0, 'the nose must lead')
+    top = Math.min(top, b.depth); was = b.depth; wasRise = rise
+  }
+  assert(-top > (0.26 + 0.4) * length, 'the leap never clears the water')
+  assert(b.depth > 0.3 && b.depth < 1.5, `it ends at depth ${b.depth}`)
+  assert(Math.abs(b.heading - 1.8) < 1e-9 && Math.abs(b.vel.length() - b.maxSpeed) < 0.15, 'it must swim on smoothly')
+}
+const pond = { ...koiConfig, swimHalfWidth: 5.3 }, title = { x: -4.7, z: -3.5, width: 3.2, depth: 2.25 }
+for (let n = 0; n < 400; n++) {
+  const spot = () => [(Math.random() - 0.5) * 9, pond.swimCentre + (Math.random() - 0.5) * 6, Math.random() * 6.28]
+  const school = [swimmer(...spot()), swimmer(...spot()), swimmer(...spot(), { target: {} }), swimmer(...spot(), { lift: 0.5 })]
+  const pick = pickLeap(school, pond, title, 1)
+  if (!pick) continue
+  assert.equal(pick.koi, 0, 'a koi that eats, breathes or has just leapt stays in the water')
+  const b = school[0]
+  b.leap = pick.leap
+  while (b.leap) {
+    stepLeap(b, 1 / 60)
+    assert(Math.hypot(b.pos.x / pond.swimHalfWidth, (b.pos.z - pond.swimCentre) / pond.swimHalfDepth) < 1.2, 'it leaps out of the pond')
+    assert(Math.hypot((b.pos.x - title.x) / title.width, (b.pos.z - title.z) / title.depth) > 0.95, 'it leaps over the title')
+  }
+  assert(leapSeconds(pick.leap) < 3.2)
+}
+console.log('Pond leaps: smooth, clear of the title, and always back in the water.')
+
+// The school: ten minutes on a desktop and on a phone. Every koi stays in the
+// pond and off the rock, and there is always one with room to leap before long.
+registerHooks({ resolve: (name, from, next) => next(/^\.\.?\/[^.]*$/.test(name) ? `${name}.ts` : name, from) })
+const { createBoids, stepBoids, waterUnder } = await import('../src/pond/boids.ts')
+const { PerspectiveCamera, Vector3 } = await import('three')
+for (const [where, half, count, words, scale, aspect] of [
+  ['desktop', 5.33, 8, { x: -4.68, z: -3.49, width: 3.18, depth: 2.25 }, 1.5, 1.6],
+  ['phone', 1.54, 5, { x: -0.33, z: -3.49, width: 3.18, depth: 2.85 }, 1.155, 0.462],
+]) {
+  const area = { ...koiConfig, fishCount: count, swimHalfWidth: half, swimHalfDepth: 3.48 }
+  const camera = new PerspectiveCamera(42, aspect, 0.1, 100)
+  camera.position.set(0, 7.6, 5.6)
+  camera.lookAt(0, 0, 0)
+  camera.updateMatrixWorld()
+  area.water = waterUnder(camera, aspect)
+  const school = createBoids(area), noHand = { x: 0, z: 0, pull: -1 }
+  school.forEach(b => { b.length = scale * b.size; b.reach = 0.55 * b.length })
+  const clock = { wait: 2, last: -1 }, starts = []
+  let furthest = 0, shallowest = 9
+  for (let frame = 0; frame < 600 * 60; frame++) {
+    const before = clock.last
+    stepLeaps(clock, school, area, words, 1 / 60)
+    if (clock.last !== before) starts.push(frame / 60)
+    stepBoids(school, [], 1 / 60, area, false, noHand, words)
+    assert(school.filter(b => b.depth < -0.26 * b.length).length < 2, 'two koi in the air at once')
+    shallowest = Math.min(shallowest, ...school.map(b => area.water(b.pos.x, b.pos.z)))
+    furthest = Math.max(furthest, ...school.map(b => Math.max(Math.abs(b.pos.x) / half, Math.abs(b.pos.z - area.swimCentre) / 3.48)))
+  }
+  const gaps = starts.slice(1).map((at, i) => at - starts[i]).sort((a, b) => a - b), at = share => gaps[Math.floor(share * (gaps.length - 1))].toFixed(1)
+  console.log(`Pond school, ${where}: a leap every ${at(0.5)}s, nine in ten within ${at(0.9)}s, ${at(1)}s at most. Never past ${furthest.toFixed(2)} of the way out, never in less than ${shallowest.toFixed(2)} of water.`)
+  assert(shallowest > 0, `a koi swims up onto the rock on a ${where}`)
+  assert(furthest < 1.45, `a koi swims out of the pond on a ${where}`)
+  assert(gaps.at(-1) < 40 && gaps[gaps.length >> 1] < (half < 3 ? 11 : 3), `the koi hardly leap on a ${where}`)
+
+  // Food at the foot of the rock: they come for it, and nobody lands on the stone.
+  let spot = [half * 0.2, 0.4]
+  for (let x = 0; x < half * 1.2; x += 0.05) if (area.water(x, 0.4) > 0.55) spot = [x, 0.4]
+  const grain = { pos: new Vector3(spot[0], 0.02, spot[1]), vel: new Vector3(), active: true, landed: true, taken: false, age: 0, size: 1 }
+  let near = 9
+  for (let frame = 0; frame < 20 * 60; frame++) {
+    stepBoids(school, [grain], 1 / 60, area, false, noHand, words)
+    near = Math.min(near, ...school.map(b => Math.hypot(b.pos.x - spot[0], b.pos.z - spot[1]) - b.reach))
+    assert(school.every(b => b.leap || area.water(b.pos.x, b.pos.z) > -0.02), `a koi climbs the rock for food on a ${where}`)
+  }
+  assert(near < 0.2, `no koi can reach food beside the rock on a ${where} (${near.toFixed(2)} short)`)
+}

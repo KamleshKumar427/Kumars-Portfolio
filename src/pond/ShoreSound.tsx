@@ -5,7 +5,7 @@ type SoundState = 'off' | 'waiting' | 'loading' | 'on' | 'error'
 const pondActions = { off: 'Unmute sound', waiting: 'Enable sound', loading: 'Mute sound', on: 'Mute sound', error: 'Retry sound' }
 const muteKey = 'koi-pond-muted'
 
-export type PondSoundHandle = { setPresence: (level: number) => void; drop: () => void }
+export type PondSoundHandle = { setPresence: (level: number) => void; drop: () => void; splash: () => void }
 
 export function ShoreSound({ epoch, pondRef }: { epoch: number; pondRef: Ref<PondSoundHandle> }) {
   const button = useRef<HTMLButtonElement>(null)
@@ -62,6 +62,10 @@ export function ShoreSound({ epoch, pondRef }: { epoch: number; pondRef: Ref<Pon
       if (muted.current || presence.current <= 0 || document.hidden) return
       if (!requested.current) void play(false)
       player.current?.drop()
+    },
+    // Nobody asked for this one, so it never starts the sound by itself.
+    splash() {
+      if (!muted.current && presence.current > 0 && !document.hidden) void player.current?.drop(0.58)
     },
   }), [play, setPresence])
 

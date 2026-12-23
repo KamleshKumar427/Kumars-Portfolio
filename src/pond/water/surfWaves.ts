@@ -108,10 +108,9 @@ export const breakingFoam = /* glsl */ `
     // them. Fresh foam packs together, then pulls apart as the crest passes.
     vec2 water = wave.coords + vec2(0.043*travelScale*time, 0.0);
     float pockets = foamNoise(water*13.0);
-    // A small roll can cross the deep channel clear, then begin to break
-    // over the granite shelf. A strong wave makes white water in both.
-    float shallows = 1.0-smoothstep(shelfLevel,shelfLevel+channelRelief,depth);
-    float breaking = smoothstep(0.36,0.84,wave.foamStrength + 0.19*(shallows-0.5) + 0.32*(pockets-0.5));
+    // Waves cross the deep water almost clear and break over the rock.
+    float shallows = 1.0-smoothstep(0.9,2.6,depth);
+    float breaking = smoothstep(0.36,0.84,wave.foamStrength + 0.42*(shallows-0.72) + 0.32*(pockets-0.5));
     if (breaking <= 0.0) return 0.0;
     vec2 eddies = vec2(foamNoise(water*36.0), foamNoise(water.yx*45.0+13.0));
     float flecks = foamNoise(water*157.0 + eddies);

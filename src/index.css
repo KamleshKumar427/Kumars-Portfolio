@@ -2990,142 +2990,124 @@ a.lab-card:hover {
   position: sticky;
   inset: auto;
   top: calc(max(16px, env(safe-area-inset-top)) + 56px * var(--pond-nav-opacity, 0));
-  width: max-content;
+  width: min(100%, 424px);
   margin-left: auto;
+  padding: 10px 8px 6px 18px;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.pond-switch,
-.shore-sound button {
-  display: inline-flex;
   align-items: center;
-  height: 56px;
   color: #fff;
-  background: rgba(8, 28, 38, 0.46);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
+  background: rgba(8, 28, 38, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-lg);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
-}
-.pond-controls button {
   pointer-events: auto;
-  cursor: pointer;
+  cursor: default;
 }
+.pond-controls button { cursor: pointer; }
 .pond-controls button:focus-visible,
-.pond-dial:focus-within:has(input:focus-visible) {
+.pond-sky:has(input:focus-visible) .pond-arc {
   outline: 2px solid #fff;
   outline-offset: 2px;
+  border-radius: var(--r-sm);
 }
+.pond-play,
 .shore-sound button {
-  justify-content: center;
-  width: 56px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: #fff;
   transition: background-color var(--t-fast) var(--ease);
 }
-.shore-sound button:hover { background: rgba(8, 28, 38, 0.66); }
+.pond-play { margin-left: 10px; }
+.pond-play:hover,
+.shore-sound button:hover { background: rgba(255, 255, 255, 0.14); }
+.pond-play svg,
 .shore-sound svg { width: 20px; height: 20px; }
-.pond-dial {
-  --size: 116px;
+
+/* The sky as a line: the sun over the horizon, the moon under it. */
+.pond-sky { position: relative; flex: 1; min-width: 0; }
+.pond-arc {
+  --rise: 15px;
   position: relative;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
+  height: 48px;
+  cursor: grab;
+  touch-action: pan-y;
 }
-.pond-dial button {
-  position: relative;
-  display: block;
+.pond-arc:active { cursor: grabbing; }
+.pond-arc svg {
+  position: absolute;
+  inset: calc(50% - var(--rise)) 0;
   width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  color: #fff;
-  /* Air above the horizon, water below. */
-  background: linear-gradient(rgba(8, 28, 38, 0.52) 50%, rgba(4, 16, 26, 0.74) 50%);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  touch-action: none;
+  height: calc(2 * var(--rise));
+  overflow: visible;
 }
-.pond-controls .pond-dial button { cursor: grab; }
-.pond-controls .pond-dial button:active { cursor: grabbing; }
-/* The time above the horizon, the name of the hour below it. */
-.pond-face {
+.pond-arc path { stroke: #fff; vector-effect: non-scaling-stroke; }
+.pond-horizon { stroke-width: 1; opacity: 0.28; }
+.pond-way { stroke-width: 1.5; stroke-linecap: round; opacity: 0.62; }
+.pond-sun {
   position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  justify-items: center;
-  line-height: 1;
+  left: calc(var(--at, 0.3) * 100%);
+  top: calc(50% - var(--high, 1) * var(--rise));
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  opacity: var(--there, 1);
 }
-.pond-face b {
-  align-self: end;
-  padding-bottom: 7px;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
+.pond-sun i { position: absolute; inset: 0; border-radius: 50%; }
+.pond-sun i:first-child {
+  background: #ffbd4a;
+  box-shadow: 0 0 0 5px rgba(255, 189, 74, 0.24), 0 0 20px 4px rgba(255, 189, 74, 0.4);
+  opacity: clamp(0, (0.66 - var(--night, 0)) * 6, 1);
 }
-.pond-face [data-phase] { padding-top: 7px; font-size: 13px; }
-/* What a press will do. */
-.pond-face svg {
+.pond-sun i:last-child {
+  inset: 1px;
+  background: radial-gradient(circle at 72% 34%, #20344f 54%, transparent 57%), #eaf0fb;
+  box-shadow: 0 0 0 5px rgba(214, 226, 248, 0.14);
+  opacity: clamp(0, (var(--night, 0) - 0.34) * 6, 1);
+}
+/* Arrows on both sides of the sun: it slides either way. */
+.pond-sun::before,
+.pond-sun::after {
+  content: '';
   position: absolute;
-  bottom: 20%;
-  width: 9px;
-  height: 9px;
-  opacity: 0;
-  transition: opacity var(--t-fast) var(--ease);
-}
-.pond-dial:not([data-playing], [data-moving]) .pond-face svg,
-.pond-dial button:is(:hover, :focus-visible) .pond-face svg { opacity: 0.85; }
-.pond-day-marks { stroke: #fff; stroke-width: 4; stroke-dasharray: 0.2 0.8; stroke-dashoffset: 0.1; opacity: 0.85; }
-.pond-night-marks { stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 0 1; opacity: 0.6; }
-.pond-horizon { stroke: #fff; stroke-width: 0.8; opacity: 0.4; }
-.pond-orbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.pond-bead {
-  transform-origin: 48px 48px;
-  transform: rotate(var(--turn, 0deg));
-}
-.pond-knob { fill: #fff; filter: drop-shadow(0 1px 3px rgba(4, 20, 30, 0.45)); }
-.pond-bead-sun,
-.pond-bead-moon {
-  transform-origin: 48px 11px;
-  transform: rotate(calc(-1 * var(--turn, 0deg)));
-}
-.pond-bead-sun { fill: #f29a12; stroke: #f29a12; stroke-width: 1.5; stroke-linecap: round; opacity: clamp(0, (0.5 - var(--night, 0)) * 8, 1); }
-.pond-bead-moon { fill: #2c4274; opacity: clamp(0, (var(--night, 0) - 0.5) * 8, 1); }
-/* Arrows on both sides of the handle: it slides along the ring either way. */
-.pond-nudge {
-  stroke: #fff;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px rgba(4, 20, 30, 0.7));
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 2px 2px 0 0;
   opacity: 0;
   transition: opacity var(--t-base) var(--ease);
 }
-.pond-dial:is([data-hint], :hover, :focus-within) .pond-nudge { opacity: 1; }
-.pond-dial[data-hint] .pond-nudge { animation: pond-nudge 1.8s var(--ease) infinite; }
-@keyframes pond-nudge { 50% { opacity: 0.35; } }
-/* Sits in the space the taller dial leaves under the other controls. */
-.pond-hint {
-  position: absolute;
-  left: calc(100% + 8px);
-  top: 64px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  color: #fff;
-  font-size: 13px;
-  line-height: 1.3;
-  white-space: nowrap;
-  background: rgba(8, 28, 38, 0.5);
-  opacity: 0;
-  translate: -6px 0;
-  transition: opacity var(--t-base) var(--ease), translate var(--t-base) var(--ease);
+.pond-sun::before { right: calc(100% + 8px); rotate: -135deg; }
+.pond-sun::after { left: calc(100% + 8px); rotate: 45deg; }
+.pond-sky[data-hint] .pond-sun::before,
+.pond-sky[data-hint] .pond-sun::after { opacity: 1; animation: pond-nudge 1.8s var(--ease) infinite; }
+.pond-arc:hover .pond-sun::before,
+.pond-arc:hover .pond-sun::after { opacity: 1; }
+@keyframes pond-nudge { 50% { opacity: 0.3; } }
+/* Each word is centred under its own hour: six, noon, six and midnight. */
+.pond-parts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  translate: -4.17% 0;
 }
-.pond-dial[data-hint] .pond-hint { opacity: 1; translate: none; }
-.pond-switch .theme-switch { padding: 0 13px; display: grid; place-items: center; height: 56px; }
-.pond-switch .theme-switch-track { background: rgba(255, 255, 255, 0.12); }
-.pond-switch .theme-switch-icon { color: rgba(255, 255, 255, 0.72); }
-.pond-switch :is(.is-light .theme-switch-icon--sun, .is-dark .theme-switch-icon--moon) { color: #fff; }
-.pond-switch .theme-switch .theme-switch-thumb { background: rgba(255, 255, 255, 0.24); }
+.pond-parts button {
+  min-height: 32px;
+  border-radius: var(--r-sm);
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 13px;
+  line-height: 1;
+  transition: color var(--t-fast) var(--ease);
+}
+.pond-parts button:hover { color: #fff; }
+.pond-parts button[aria-pressed='true'] { color: #fff; font-weight: 650; }
+@media (pointer: coarse) {
+  .pond-parts button { min-height: 44px; }
+  .pond-controls { padding-bottom: 0; }
+}
 
 .koi-section .scene-overlay {
   max-width: none;
@@ -3152,10 +3134,9 @@ a.lab-card:hover {
 }
 @media (max-width: 560px) {
   .pond-cue { max-width: 26ch; }
-  .pond-dial { --size: 98px; }
-  .pond-face b { font-size: 15px; }
-  .pond-face [data-phase] { font-size: 12px; }
-  /* Clear the dial on a short phone. */
+  .pond-controls { padding-left: 14px; padding-right: 4px; }
+  .pond-play { margin-left: 4px; }
+  /* Clear the sky line on a short phone. */
   .koi-section .scene-overlay { padding-top: clamp(130px, 15.5vh, 148px); }
 }
 .pond-cue span,
@@ -3250,9 +3231,8 @@ a.lab-card:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .pond-controls *,
-  .pond-controls .theme-switch-thumb,
   .koi-tag { transition: none; }
-  .pond-cue span, .pond-title, .pond-dial[data-hint] .pond-nudge { animation: none; }
+  .pond-cue span, .pond-title, .pond-sky[data-hint] .pond-sun::before, .pond-sky[data-hint] .pond-sun::after { animation: none; }
   /* The header fades in place here. Clear its full height as it returns. */
   .pond-controls {
     top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));

@@ -138,6 +138,8 @@ export function createSchool(count: number) {
   geometry.setAttribute('features', new THREE.InstancedBufferAttribute(new Float32Array(features), 2))
   const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('swim', swim)
+  const arch = new THREE.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(THREE.DynamicDrawUsage)
+  geometry.setAttribute('arch', arch)
 
   const material = new THREE.MeshStandardMaterial({
     roughness: 0.43, metalness: 0, envMapIntensity: 0.40,
@@ -148,6 +150,7 @@ export function createSchool(count: number) {
       #include <common>
       attribute float bodyPart;
       attribute vec4 swim; // phase, amplitude, bend into a turn, gape
+      attribute float arch; // back rounded over a leap
       attribute vec3 jaw, jawNormal;
       attribute vec2 features;
       attribute vec3 groundColor, patchColor, accentColor;
@@ -164,6 +167,7 @@ export function createSchool(count: number) {
       float bend = tail*tail*swing;
       float slope = tail*(4.4*tail*swim.y*cos(phase) - 1.6*swing);
       objectNormal.z -= objectNormal.x*slope;
+      objectNormal.z += objectNormal.y*2.0*arch*position.z;
     `).replace('#include <begin_vertex>', `
       #include <begin_vertex>
       skin = position; part = bodyPart; finUv = uv;
@@ -185,6 +189,7 @@ export function createSchool(count: number) {
       }
       transformed += jaw * swim.w;
       transformed.x += bend;
+      transformed.y -= arch*position.z*position.z;
     `)
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
@@ -254,5 +259,5 @@ export function createSchool(count: number) {
       if (coat == ${coats.metallic}.0 && part != 1.0) { metalnessFactor = 0.42; roughnessFactor = 0.34; }
     `)
   }
-  return { geometry, material, swim }
+  return { geometry, material, swim, arch }
 }

@@ -18,6 +18,8 @@
 import * as THREE from 'three'
 import type { KoiConfig } from './koiConfig'
 import { nearestGrain, type Pellet } from './feeding'
+import { stepLeap, type Leap } from './leap'
+import { waterAt } from './water/bedShape'
 
 export type Boid = {
   pos: THREE.Vector3
@@ -43,6 +45,7 @@ export type Boid = {
   target: Pellet | null
   bite: Pellet | null
   progress: number
+  leap: Leap | null
 }
 
 const MAX_FORCE = 1.4
@@ -66,6 +69,7 @@ const coh = new THREE.Vector3()
 const ali = new THREE.Vector3()
 const wan = new THREE.Vector3()
 const bnd = new THREE.Vector3()
+const bank = new THREE.Vector3()
 const seek = new THREE.Vector3()
 const acc = new THREE.Vector3()
 const diff = new THREE.Vector3()
@@ -123,9 +127,30 @@ export function createBoids(cfg: KoiConfig): Boid[] {
       target: null,
       bite: null,
       progress: 0,
+      leap: null,
     })
   }
   return boids
+}
+
+const place = new THREE.Vector3()
+/** The water over the rock as the visitor sees it: from the pond to the page, then into the photograph. */
+export function waterUnder(camera: THREE.Camera, aspect: number) {
+  return (x: number, z: number) => {
+    place.set(x, 0.02, z).project(camera)
+    return waterAt((1 + place.x) / 2, (1 + place.y) / 2, aspect)
+  }
+}
+
+/** How far a place is into water too shallow for a koi, 0 to 1, and the way out of it. */
+export function shallows(cfg: KoiConfig, x: number, z: number, out: THREE.Vector3) {
+  const lack = 1 - THREE.MathUtils.smoothstep(cfg.water(x, z), 0.05, 0.5)
+  if (lack <= 0) return 0
+  out.set(cfg.water(x + 0.25, z) - cfg.water(x - 0.25, z), 0, cfg.water(x, z + 0.25) - cfg.water(x, z - 0.25))
+  // On the flat top there is no slope to follow. The pond is to the left.
+  if (out.lengthSq() < 0.0004) out.set(-1, 0, 0)
+  out.normalize()
+  return lack
 }
 
 /** Advance the whole school one step (mutates boids in place). */
@@ -142,6 +167,7 @@ export function stepBoids(
 
   const swimDt = reduced ? dt * 0.5 : dt
   for (const b of boids) {
+    if (b.leap) { stepLeap(b, swimDt); continue }
     sep.set(0, 0, 0)
     coh.set(0, 0, 0)
     ali.set(0, 0, 0)
@@ -241,6 +267,11 @@ export function stepBoids(
       if (curious > 0.3 && away < b.reach + 1.1) facing = Math.atan2(diff.x, diff.z)
     }
 
+    // Turn along the rock before the nose touches it.
+    const ahead = b.reach + 0.45
+    const close = shallows(cfg, b.pos.x + Math.sin(b.heading) * ahead, b.pos.z + Math.cos(b.heading) * ahead, bank)
+    if (close > 0 && !b.bite) acc.addScaledVector(bank, 4.5 * close)
+
     limit(acc, MAX_FORCE)
     b.vel.addScaledVector(acc, swimDt * 3)
     b.vel.y = 0
@@ -249,9 +280,15 @@ export function stepBoids(
     if (!feeding) b.vel.multiplyScalar(Math.exp(-swimDt * 0.55 * (1 - b.stroke)))
     limit(b.vel, b.maxSpeed * (feeding ? cfg.fedSpeedBoost : 1))
     if (!feeding && curious < 0.3 && b.vel.length() < MIN_SPEED) {
-      b.vel.set(Math.sin(b.heading), 0, Math.cos(b.heading)).multiplyScalar(MIN_SPEED)
+      // Keep moving, but lean the way it is being steered. Sent straight on, a
+      // slow koi facing the bank would never turn back.
+      const away = Math.atan2(acc.x, acc.z) - b.heading
+      const lean = b.heading + THREE.MathUtils.clamp(Math.atan2(Math.sin(away), Math.cos(away)), -0.4, 0.4)
+      b.vel.set(Math.sin(lean), 0, Math.cos(lean)).multiplyScalar(MIN_SPEED)
     }
     b.pos.addScaledVector(b.vel, swimDt)
+    // Whatever drew it there, no koi slides up the stone.
+    b.pos.addScaledVector(bank, 1.6 * swimDt * shallows(cfg, b.pos.x, b.pos.z, bank))
 
     // Follow the moving grain rather than the braking velocity at the
     // end of a turn. Wrap around +/- pi so a turn never spins the fish.

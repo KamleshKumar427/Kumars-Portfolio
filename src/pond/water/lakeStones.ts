@@ -73,8 +73,10 @@ export const lakeStones = /* glsl */ `
   StoneHit lakeStonesAt(vec2 point, vec2 slope, float bedZ) {
     StoneHit hit = StoneHit(bedZ, vec3(0.0), vec2(0.0), 1.0);
     vec2 bed = point + slope * bedZ;
-    vec2 pair = vec2(0.69 * aspectRatio, 0.22);
-    float size = mix(0.68, 1.0, smoothstep(0.48, 1.25, aspectRatio));
+    float landscape = smoothstep(0.48, 1.25, aspectRatio);
+    // On the sand, at the foot of the rock.
+    vec2 pair = vec2(mix(0.50,0.385,landscape) * aspectRatio, mix(0.27,0.17,landscape));
+    float size = mix(0.68, 1.0, landscape);
     stoneAt(point, slope, bed, bedZ, pair,
             size*vec3(0.066,0.047,0.043), -0.36, vec2(0.83,0.38), hit);
     stoneAt(point, slope, bed, bedZ, pair + size*vec2(-0.112,0.043),

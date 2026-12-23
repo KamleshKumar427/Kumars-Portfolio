@@ -87,13 +87,14 @@ export class ShoreAudio {
     return this.droplet
   }
 
-  async drop() {
+  /** Play the impact slower for something heavier than a grain. */
+  async drop(rate = 1) {
     const id = this.generation
     const impact = performance.now()
     const buffer = this.dropBuffer ?? await this.loadDroplet()
     if (!buffer || !this.running || id !== this.generation || performance.now() - impact > 250) return
     const voice = this.source(buffer, 0.54, this.master)
-    voice.playbackRate.value = 0.96 + Math.random() * 0.08
+    voice.playbackRate.value = rate * (0.96 + Math.random() * 0.08)
     voice.start()
   }
 

@@ -29,10 +29,9 @@ import { koiConfig, liteConfig, type KoiConfig } from './koiConfig'
 import { ShoreSound, type PondSoundHandle } from './ShoreSound'
 import { usePondPin } from './usePondPin'
 import { usePondCycle } from './usePondCycle'
-import { ThemeSwitch } from '../components/ThemeToggle'
 import { InkCursor } from '../hero/InkCursor'
 import { useIsDark } from '../hooks/useIsDark'
-import { PondDial } from './PondDial'
+import { PondSky } from './PondSky'
 import { PondCue, type PondCueHandle } from './PondCue'
 import { koiVarieties } from './varieties'
 import type { Hand, Tap } from './PondScene'
@@ -93,10 +92,10 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
 
   const interactive = tier !== 'none' && !failed
   const pinEnabled = interactive && !reduced
-  // First the names, then how to feed them, then the dial. One thing at a time.
+  // First the names, then how to feed them, then the sun. One thing at a time.
   const meeting = interactive && !met
   const settled = arrived && !meeting
-  const { dial, light, hour, backdrop, playing, dark, hold, togglePlay, toggleTheme } =
+  const { sky, light, hour, backdrop, playing, hold, goTo, togglePlay } =
     usePondCycle(active && (ready || !interactive), settled, pageDark, reduced)
 
   const onEnterRef = useRef<() => void>(() => {})
@@ -173,6 +172,7 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
     if ((event.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') feed(toScreen(event))
   }
   const handleImpact = useCallback(() => soundRef.current?.drop(), [])
+  const handleSplash = useCallback(() => soundRef.current?.splash(), [])
   const handleMeal = useCallback((fish: number, left: number) => cueRef.current?.ate(fish, left), [])
   const handleReady = useCallback((liveWater: boolean) => setRenderer(liveWater ? 'water' : 'school'), [])
 
@@ -251,7 +251,7 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
         <PondErrorBoundary onFailure={() => setFailed(true)}>
           <Suspense fallback={null}>
             <PondCanvas epoch={waveStart} active={active || !ready} cfg={cfg} reduced={reduced} light={light}
-              feedQueue={feedQueue} hand={hand} tags={tagsRef} meeting={meeting && arrived && ready} onImpact={handleImpact} onMeal={handleMeal} onReady={handleReady} />
+              feedQueue={feedQueue} hand={hand} tags={tagsRef} meeting={meeting && arrived && ready} settled={settled} onImpact={handleImpact} onSplash={handleSplash} onMeal={handleMeal} onReady={handleReady} />
           </Suspense>
         </PondErrorBoundary>
       )}
@@ -265,10 +265,7 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
 
       <div className="pond-sound-rail">
         <div className="pond-controls" role="group" aria-label="Pond settings">
-          <PondDial dial={dial} hour={hour} playing={playing} dark={dark} arrived={settled} togglePlay={togglePlay} hold={hold} />
-          <div className="pond-switch">
-            <ThemeSwitch isDark={dark} label={`Bring the pond to ${dark ? 'noon' : 'midnight'}`} toggle={toggleTheme} />
-          </div>
+          <PondSky sky={sky} hour={hour} playing={playing} arrived={settled} togglePlay={togglePlay} hold={hold} goTo={goTo} />
           <ShoreSound epoch={waveStart} pondRef={soundRef} />
         </div>
       </div>

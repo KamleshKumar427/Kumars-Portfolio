@@ -19,7 +19,9 @@ type Props = {
   hand: RefObject<Hand>
   tags: RefObject<HTMLElement | null>
   meeting: boolean
+  settled: boolean
   onImpact: () => void
+  onSplash: () => void
   onMeal: (fish: number, left: number) => void
   onReady: (liveWater: boolean) => void
 }

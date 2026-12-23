@@ -96,15 +96,28 @@ export function lightAt(hour: number, out: PondLight) {
   const t = x * x * (3 - 2 * x)
   for (const name of colours) for (let i = 0; i < 3; i++) out[name][i] = a[name][i] + (b[name][i] - a[name][i]) * t
   for (const name of amounts) out[name] = a[name] + (b[name] - a[name]) * t
-  // Left to right, like the bead on the dial: the sun rises over the deep end,
+  // Left to right, like the sun on its line: the sun rises over the deep end,
   // leans over the top of the page at noon and sets behind the pines. Every
   // shadow in the pond follows it round.
-  // It is up from about six to six, level with the horizon on the dial.
+  // It is up from about six to six, when the line crosses its horizon.
   const path = Math.PI * (h < 9 ? Math.max(0, h - 5.8) / 12 : h < 12 ? (h - 5) / 15 : Math.min(1, 7 / 15 + (h - 12) * 8 / 93))
   out.slope[0] = -0.86 * Math.cos(path)
   out.slope[1] = 0.24 + 0.2 * Math.sin(path)
   return out
 }
+
+/** The line of the day runs from just before dawn, so its four parts come in
+ * order and the only seam is in the dark. Hours on it go from 4 to 28. */
+export const dayStart = 4
+export const onLine = (hour: number) => wrapHour(hour - dayStart) + dayStart
+/** Where each word on the line takes the pond, and from when it is that time. */
+export const dayParts = [
+  { name: 'Dawn', hour: 6.3, from: 4.6 },
+  { name: 'Noon', hour: 12, from: 8.7 },
+  { name: 'Sunset', hour: 17.6, from: 15.6 },
+  { name: 'Night', hour: 24, from: 19.9 },
+]
+export const partAt = (hour: number) => dayParts.findLastIndex(part => onLine(hour) >= part.from) + (onLine(hour) < dayParts[0].from ? dayParts.length : 0)
 
 /** Hours per second. Time lingers at sunrise and sunset, when there is most to see. */
 export function pace(hour: number) {
@@ -113,7 +126,7 @@ export function pace(hour: number) {
 
 export type Trip = { to: number; speed: number }
 
-/** One step toward another hour, for the sun and moon switch. It passes through
+/** One step toward another hour, for the words under the line. It passes through
  * the whole sky on the way, slowest while the sun crosses the horizon, and can
  * be turned back at any point without a jolt. */
 export function travel(trip: Trip, hour: number, seconds: number) {

@@ -38,6 +38,8 @@ export type KoiConfig = {
   swimHalfDepth: number
   /** The camera looks down at a slant, so the middle of the view is up the page. */
   swimCentre: number
+  /** Column of water over a place in the pond. Low over the rock, negative where it stands dry. */
+  water: (x: number, z: number) => number
   /** Food pellet display radius. */
   pelletSize: number
   cameraAngle: 'angled' | 'topdown'
@@ -90,6 +92,7 @@ export const koiConfig: KoiConfig = {
   swimHalfWidth: 11,
   swimHalfDepth: 3.5,
   swimCentre: -0.95,
+  water: () => 9,
   pelletSize: 0.046,
   cameraAngle: 'angled',
 
