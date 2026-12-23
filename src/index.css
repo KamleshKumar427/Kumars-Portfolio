@@ -17,27 +17,21 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  /* Essentially white — 6/3/8 RGB units off it. Held at hue 104deg with the
-     saturation pushed to 50% as the value climbs to 98%: the closer to white a
-     ground gets, the more chroma it takes for the hue to register at all, so
-     this is as light as it can go while still reading green rather than grey.
-     At this value the paper texture, not the token, is what keeps the page
-     from looking blank. The hue matters as much as the value:
-     a blue-green (135deg) reads cold and grey here, and anything under 90deg
-     turns yellow, so this sits deliberately between the two. Light enough that
-     contrast stops being a constraint, which is what lets the vermilion seal
-     below stay vivid. */
-  --paper: #fbfcf9; /* page: almost white, a breath of green */
-  --paper-2: #eef3ea; /* the sage band: alternating sections and inset surfaces */
-  --paper-3: #f7fbf5; /* hero / soft panels */
+  /* Paper white with a trace of warmth, and a band one clear step darker. Both
+     are near neutral on purpose (2026-12-23): the earlier sage tint read as
+     mint and fought the vermilion. Much warmer turns beige, cooler turns
+     lavender, so keep any change within a few units of these. */
+  --paper: #fcfcfa; /* page: paper white */
+  --paper-2: #f2f1ed; /* the band: alternating sections and inset surfaces */
+  --paper-3: #fafaf8; /* hero / soft panels */
   --card: #ffffff; /* raised cards — the ground is so light that only white lifts */
-  --ink: #161a17; /* primary text — forest-floor near-black */
-  --ink2: #566150; /* secondary text */
-  --line: #dfecd9; /* hairline */
-  --seal: #b23a2e; /* vermilion accent — 4.9:1 here, green's warm complement */
-  --seal-ink: #f6fbf4; /* text on the seal */
+  --ink: #181817; /* primary text: ink, near-black */
+  --ink2: #5c5b56; /* secondary text */
+  --line: #e6e4dd; /* hairline */
+  --seal: #b23a2e; /* vermilion accent */
+  --seal-ink: #fbfaf7; /* text on the seal */
   --hover: rgba(255, 255, 255, 0.6);
-  --nav-bg: rgba(251, 252, 249, 0.82);
+  --nav-bg: rgba(252, 252, 250, 0.82);
 
   /* Glass surfaces. On a near-white page the fill alone is almost invisible,
      so the rim and the lift are what define the panel — which is exactly how
@@ -51,36 +45,36 @@
   --glass-edge: linear-gradient(
     148deg,
     rgba(255, 255, 255, 0.98),
-    rgba(190, 210, 192, 0.42) 30%,
-    rgba(190, 210, 192, 0.16) 56%,
+    rgba(206, 203, 195, 0.42) 30%,
+    rgba(206, 203, 195, 0.16) 56%,
     rgba(255, 255, 255, 0.72)
   );
-  --glass-lift: 0 1px 1px rgba(18, 34, 24, 0.05), 0 8px 18px -8px rgba(18, 34, 24, 0.16),
-    0 22px 44px -20px rgba(18, 34, 24, 0.2);
+  --glass-lift: 0 1px 1px rgba(28, 27, 23, 0.05), 0 8px 18px -8px rgba(28, 27, 23, 0.16),
+    0 22px 44px -20px rgba(28, 27, 23, 0.2);
   --glass-ring: rgba(255, 255, 255, 0.92);
   /* Rules. --rule is the strong ink line that sits over a figure (ledger and
      margin figures) and over the lead rows of the About glance grid.
      --hairline-strong is a hairline one step firmer than --line, for the
      dividers between stacked figures and for card edges. */
-  --rule: #161a17;
-  --hairline-strong: #d3e3cb;
+  --rule: #181817;
+  --hairline-strong: #d8d5cb;
   /* Certification cards keep a quiet raised surface. */
   --cert-bg: var(--card);
-  --cert-shadow: 0 1px 2px rgba(18, 34, 24, 0.06), 0 6px 16px -8px rgba(18, 34, 24, 0.16);
+  --cert-shadow: 0 1px 2px rgba(28, 27, 23, 0.06), 0 6px 16px -8px rgba(28, 27, 23, 0.16);
   /* Split-flap tiles (see .flap-cell). A white tile on paper this light is
      invisible, so the tile is sunken rather than raised: a faint ink tint, a
      crisp edge, and a shadow pressed in at the top the way a real flap sits in
      its slot. */
   --flap-bg: color-mix(in srgb, var(--ink) 7%, var(--card));
-  --flap-border: #d3e3cb;
-  --flap-fold: rgba(18, 34, 24, 0.14);
-  --flap-inset: inset 0 1px 2px rgba(18, 34, 24, 0.13), inset 0 -1px 0 rgba(255, 255, 255, 0.75);
+  --flap-border: #d8d5cb;
+  --flap-fold: rgba(28, 27, 23, 0.14);
+  --flap-inset: inset 0 1px 2px rgba(28, 27, 23, 0.13), inset 0 -1px 0 rgba(255, 255, 255, 0.75);
   /* Mobile menu drawer (see .nav-links) */
-  --drawer-fill: linear-gradient(180deg, rgba(252, 254, 251, 0.8), rgba(248, 251, 246, 0.7));
-  --drawer-edge: rgba(20, 40, 24, 0.09);
-  --drawer-lift: 0 22px 44px -26px rgba(18, 34, 24, 0.3);
-  --media: repeating-linear-gradient(135deg, #f3f9f0 0 14px, #ecf4e8 14px 28px);
-  /* Alternating sections: a solid sage band, distinct enough from the page
+  --drawer-fill: linear-gradient(180deg, rgba(253, 253, 251, 0.8), rgba(250, 249, 246, 0.7));
+  --drawer-edge: rgba(32, 30, 26, 0.09);
+  --drawer-lift: 0 22px 44px -26px rgba(28, 27, 23, 0.3);
+  --media: repeating-linear-gradient(135deg, #f7f6f3 0 14px, #f0eeea 14px 28px);
+  /* Alternating sections: a solid band, distinct enough from the page
      that each section change reads at a glance (2026-10-06). */
   --alt-fill: var(--paper-2);
 
@@ -88,7 +82,7 @@
      scatters light instead of reflecting it. Tiled SVG noise, desaturated so it
      reads as paper texture rather than coloured speckle. The opacity below is
      the knob. Dark mode keeps its smooth ink surface. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.12' intercept='0.87'/%3E%3CfeFuncG type='linear' slope='0.12' intercept='0.92'/%3E%3CfeFuncB type='linear' slope='0.12' intercept='0.86'/%3E%3CfeFuncA type='linear' slope='0.42'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.12' intercept='0.89'/%3E%3CfeFuncG type='linear' slope='0.12' intercept='0.89'/%3E%3CfeFuncB type='linear' slope='0.12' intercept='0.88'/%3E%3CfeFuncA type='linear' slope='0.42'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
 
   /* Halftone screen — two dot lattices offset by half a tile, which puts the
      dots on a 45deg diagonal the way a real print screen sits.
@@ -97,16 +91,16 @@
      legibility, not how dark any single dot is. Widening the tile thins the
      screen far faster than fading it — 5px to 8px drops ink coverage ~61%,
      which is what bought back the opacity here. */
-  --halftone: radial-gradient(circle at 50% 50%, rgba(70, 90, 72, 0.007) 0 0.7px, rgba(70, 90, 72, 0) 1.2px),
-    radial-gradient(circle at 50% 50%, rgba(70, 90, 72, 0.007) 0 0.7px, rgba(70, 90, 72, 0) 1.2px);
+  --halftone: radial-gradient(circle at 50% 50%, rgba(84, 82, 75, 0.007) 0 0.7px, rgba(84, 82, 75, 0) 1.2px),
+    radial-gradient(circle at 50% 50%, rgba(84, 82, 75, 0.007) 0 0.7px, rgba(84, 82, 75, 0) 1.2px);
   --halftone-size: 8px 8px, 8px 8px;
   --halftone-pos: 0 0, 4px 4px;
 
-  /* Shadows are tight and green-tinted rather than soft and floaty — matte
+  /* Shadows are tight rather than soft and floaty — matte
      stock sits on the page, it doesn't hover above it. */
-  --shadow-1: 0 1px 1px rgba(18, 34, 24, 0.05);
-  --shadow-2: 0 1px 2px rgba(18, 34, 24, 0.05), 0 3px 8px rgba(18, 34, 24, 0.05);
-  --shadow-3: 0 2px 6px rgba(18, 34, 24, 0.07), 0 10px 24px rgba(18, 34, 24, 0.08);
+  --shadow-1: 0 1px 1px rgba(28, 27, 23, 0.05);
+  --shadow-2: 0 1px 2px rgba(28, 27, 23, 0.05), 0 3px 8px rgba(28, 27, 23, 0.05);
+  --shadow-3: 0 2px 6px rgba(28, 27, 23, 0.07), 0 10px 24px rgba(28, 27, 23, 0.08);
 }
 
 [data-theme='dark'] {
@@ -1011,7 +1005,7 @@ html.lenis body {
   height: 100%;
 }
 .hero-fluid.is-fallback {
-  background: radial-gradient(120% 95% at 32% 28%, #f2f8f3 0%, #e3ebe5 58%, #d6e2d9 100%);
+  background: radial-gradient(120% 95% at 32% 28%, #f8f7f4 0%, #edece7 58%, #e2e0d9 100%);
 }
 [data-theme='dark'] .hero-fluid.is-fallback {
   background: radial-gradient(120% 95% at 32% 28%, #14161b 0%, #0f1115 58%, #0b0d10 100%);
@@ -2811,7 +2805,7 @@ a.lab-card:hover {
   font-size: 14px;
   color: var(--text-2);
 }
-/* On the tinted band the grey fill sank into the sage; use the card surface. */
+/* On the tinted band the grey fill sank into the band; use the card surface. */
 .section--alt .btn--ghost {
   background: var(--card);
   box-shadow: var(--shadow-1);

@@ -63,7 +63,7 @@ export const education: Education[] = [
     logoTheme: 'color',
     focus: 'Computer-science fundamentals, with a final year spent on VR and language models.',
     points: [
-      'Vice-President of Hack Club, and a United Nations Millennium Fellow.',
+      'Vice-President of Hack Club and a United Nations Millennium Fellow.',
     ],
     stats: [{ value: '100%', label: 'Scholarship · merit-based' }],
     note: 'Final-year project: WebXR metaverse classroom with a fine-tuned LLaMA-2 7B model on Meta Quest 2.',

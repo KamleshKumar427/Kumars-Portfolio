@@ -19,7 +19,7 @@ export function applyTheme(preference: ThemePreference) {
 
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.setAttribute('content', preference === 'dark' ? '#141519' : '#fbfcf9')
+    meta.setAttribute('content', preference === 'dark' ? '#141519' : '#fcfcfa')
   }
 }
 

@@ -292,7 +292,7 @@ export function StartupsPage() {
                   final showcase.
                 </p>
                 <p className="startup-p">
-                  As an alum, I went through expert-led lectures and workshops on goal-setting and
+                  I went through expert-led lectures and workshops on goal-setting and
                   time management, problem definition and ideation, testing and piloting, and
                   business planning — held in person at the City Centre Campus.
                 </p>

@@ -225,10 +225,10 @@ export const inkConfig = {
     // linear and the canvas encodes sRGB, so what lands on screen is
     // sRGB_to_linear(hex) — markedly darker than the swatch reads here. Each
     // value below is therefore the inverse (linear_to_sRGB) of its target:
-    // #fcfefb renders as #f9fcf7, the page's own sage, so the hero blends into
+    // #fdfdfc renders as #fafaf8 (--paper-3), so the hero blends into
     // the page instead of sitting on it as a darker block. Measured, not
     // guessed — if you change these, re-measure rather than eyeballing.
-    light: { water: '#fcfefb', glass: '#fdfefd' } as ThemeTint,
+    light: { water: '#fdfdfc', glass: '#fefefd' } as ThemeTint,
   },
 
   // — The 5 selectable inks —

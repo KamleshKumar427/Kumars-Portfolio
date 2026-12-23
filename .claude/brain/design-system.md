@@ -22,10 +22,10 @@ Use tokens, never raw values. Palette tokens are defined per theme in `:root, [d
 **Palette** (light / dark)
 - The hero ink dock pairs vermilion, soot, ochre, verdigris and lapis on paper with coral, shell white, amber, celadon and soft blue on charcoal. Both docks use the swatches from `inkConfig.ts` for their buttons and their brush.
 - The home hero’s corner info button opens a single italic invitation to mix the inks under glass. Moving strokes use 85% of the original brush width. Taps still make a full bloom.
-- `--paper` page #fbfcf9 / #141519 · `--paper-2` the sage band #eef3ea / #1b1c20 (also `--alt-fill`, the alternating section colour; halftone dots are at 10% strength since 2026-10-06) · `--paper-3` #f7fbf5 / #0f1013 · `--card` #ffffff / #1c1d22
-- `--ink` text #161a17 / #ecebe6 · `--ink2` secondary #566150 / #9b9ca3 · `--line` hairline #dfecd9 / rgba(235,236,240,.12)
+- `--paper` page #fcfcfa / #141519 · `--paper-2` the band #f2f1ed / #1b1c20 (also `--alt-fill`, the alternating section colour; halftone dots are at 10% strength since 2026-10-06) · `--paper-3` #fafaf8 / #0f1013 · `--card` #ffffff / #1c1d22
+- `--ink` text #181817 / #ecebe6 · `--ink2` secondary #5c5b56 / #9b9ca3 · `--line` hairline #e6e4dd / rgba(235,236,240,.12)
 - `--seal` vermilion #b23a2e / #e2573f · `--seal-ink` text on the seal
-- `--rule` strong ink line over figures and the lead glance rows #161a17 / rgba(236,235,230,.75) · `--hairline-strong` a firmer hairline #d3e3cb / rgba(235,236,240,.14)
+- `--rule` strong ink line over figures and the lead glance rows #181817 / rgba(236,235,230,.75) · `--hairline-strong` a firmer hairline #d8d5cb / rgba(235,236,240,.14)
 - `--alt-fill` tint for alternating sections · `--glass-*` glass controls · `--cert-bg`, `--cert-shadow` certification cards · `--grain`, `--halftone` paper texture (light only)
 
 **Award ribbon.** A full-width tinted band sits between the plain Certifications and Personal projects sections. A brass cup straddles the short notched ribbon. Its finish is muted on the pale background and gold in dark mode. Bold type picks out the consulting role and the projected annual costs. The account and contribution sit side by side on desktop and stack on phones, with both proof links below.
@@ -41,7 +41,7 @@ Use tokens, never raw values. Palette tokens are defined per theme in `:root, [d
 **Layout:** `--maxw` 1180px, `--gutter` clamp(20px, 5vw, 64px). Sections have clamp(72px, 11vh, 140px) of padding top and bottom, with a hairline on top.
 **Radii:** `--r-sm` 10px, `--r-md` 14px, `--r-lg` 20px, `--r-xl` 28px, `--r-pill` 980px.
 **Motion:** `--ease` cubic-bezier(0.22, 1, 0.36, 1), `--t-fast` 180ms, `--t-base` 320ms, `--t-slow` 480ms.
-**Shadows:** `--shadow-1`, `--shadow-2`, `--shadow-3`: tight, and green-tinted in light mode.
+**Shadows:** `--shadow-1`, `--shadow-2`, `--shadow-3`: tight, neutral in light mode.
 
 ## Patterns to reuse
 
