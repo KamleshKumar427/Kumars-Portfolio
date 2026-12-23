@@ -127,7 +127,6 @@ export function ShoreSound({ epoch, pondRef }: { epoch: number; pondRef: Ref<Pon
           <path d="M3.5 9h4L12 5.5v13L7.5 15h-4z" />
           {soundEnabled ? <path d="M15.5 8.5a5 5 0 0 1 0 7m2.7-9.7a8.8 8.8 0 0 1 0 12.4" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
         </svg>
-        <span>{label}</span>
       </button>
       <span className="sr-only" role="status">{state === 'error' ? 'Wave sound is unavailable. Try again.' : state === 'loading' ? 'Loading wave sound.' : ''}</span>
     </div>

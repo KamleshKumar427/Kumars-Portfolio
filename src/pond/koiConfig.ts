@@ -13,6 +13,8 @@ export type KoiConfig = {
   foodAttraction: number
   /** Seconds for a single bite and for uneaten feed to become waterlogged. */
   biteDuration: number
+  /** How far below the surface the school cruises, shallowest and deepest. */
+  cruise: [number, number]
   pelletLifetime: number
   pelletsPerClick: number
 
@@ -31,12 +33,11 @@ export type KoiConfig = {
     eat: number
   }
 
-  /** Visible water plane size (world units) — wide so it fills the screen width. */
-  waterWidth: number
-  waterDepth: number
   /** Elliptical fish swim area half-extents (wide × shallow). */
   swimHalfWidth: number
   swimHalfDepth: number
+  /** The camera looks down at a slant, so the middle of the view is up the page. */
+  swimCentre: number
   /** Food pellet display radius. */
   pelletSize: number
   cameraAngle: 'angled' | 'topdown'
@@ -55,19 +56,25 @@ export type KoiConfig = {
   }
 }
 
+/** Limits for the wake simulation. A step below 0.7 is stable on its own, but
+ * uneven frames feed a checkerboard into the water unless the step is shorter
+ * and the finest ripples are damped. scripts/check-pond-light.mjs proves it. */
+export const wakeLimits = { step: 0.45, viscosity: 0.08 }
+
 export const koiConfig: KoiConfig = {
-  fishCount: 6,
+  fishCount: 8,
   fishScale: 1.5,
   swimSpeed: 0.62,
   fedSpeedBoost: 1.9,
   foodAttraction: 1.85,
   biteDuration: 0.86,
+  cruise: [0.12, 1.35],
   pelletLifetime: 20,
   pelletsPerClick: 7,
 
   weights: {
     separation: 1.5,
-    cohesion: 0.62,
+    cohesion: 0.4,
     alignment: 0.55,
     wander: 0.9,
     bounds: 1.7,
@@ -80,10 +87,9 @@ export const koiConfig: KoiConfig = {
     eat: 0.21, // suction distance measured from the lips
   },
 
-  waterWidth: 64,
-  waterDepth: 38,
   swimHalfWidth: 11,
-  swimHalfDepth: 4.5,
+  swimHalfDepth: 3.5,
+  swimCentre: -0.95,
   pelletSize: 0.046,
   cameraAngle: 'angled',
 
@@ -103,7 +109,7 @@ export const koiConfig: KoiConfig = {
 export function liteConfig(base: KoiConfig = koiConfig): KoiConfig {
   return {
     ...base,
-    fishCount: Math.min(base.fishCount, 4),
+    fishCount: Math.min(base.fishCount, 5),
     limits: { ...base.limits, maxPellets: 28 },
   }
 }

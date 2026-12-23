@@ -2744,34 +2744,71 @@ a.lab-card:hover {
   height: 100svh;
   min-height: 560px;
   overflow: clip;
-  cursor: crosshair;
   /* Let vertical swipes scroll the page; taps still reach JS to feed the koi. */
   touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .koi-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
+/* A pinch of koi food over a ring on the water. Pressing lets it go. */
+@media (pointer: fine) {
+  .koi-section.is-ready { cursor: none; }
+}
+.feed-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+  filter: drop-shadow(0 1px 3px rgba(4, 26, 36, 0.5));
+}
+.feed-cursor.is-visible { opacity: 1; }
+.feed-cursor.is-over-control { opacity: 0; }
+.feed-cursor::before,
+.feed-cursor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transition: scale 260ms var(--ease), opacity 260ms var(--ease);
+}
+.feed-cursor::before { border: 1.5px solid rgba(255, 255, 255, 0.92); }
+/* Three grains, in the colours of the feed that lands. */
+.feed-cursor::after {
+  background:
+    radial-gradient(circle at 45% 40%, #e2b67c 0 1.4px, #b07f49 3.9px, transparent 4.4px) -4px 1px,
+    radial-gradient(circle at 45% 40%, #d8a869 0 1.2px, #9d6f3f 3.3px, transparent 3.8px) 4.5px 3px,
+    radial-gradient(circle at 45% 40%, #ecc791 0 1.1px, #bd8d57 2.9px, transparent 3.4px) 1.5px -5px;
+  background-repeat: no-repeat;
+}
+.feed-cursor.is-pressed::before { scale: 0.62; }
+.feed-cursor.is-pressed::after { scale: 0.3; opacity: 0; transition-duration: 90ms; }
+@media (prefers-reduced-motion: reduce) {
+  .feed-cursor::before, .feed-cursor::after { transition: none; }
+}
+
 /* The transparent pond renderer sits over a still of the lake. */
 .koi-section {
-  background: #c2d2c9 url('/images/hero/overhead-light.webp') center / cover;
+  background: #2f7c80 url('/images/pond/lake-light.webp') center / cover;
 }
 .pond-night {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0;
-  background: #1b293d url('/images/hero/overhead-dark.webp') center / cover;
+  background: #13203a url('/images/pond/lake-dark.webp') center / cover;
 }
-.koi-section[data-theme='dark'] .pond-night { opacity: 1; }
 @media (max-aspect-ratio: 4/5) {
-  .koi-section {
-    background-image: url('/images/hero/phone-overhead-light.webp');
-  }
-  .pond-night {
-    background-image: url('/images/hero/phone-overhead-dark.webp');
-  }
+  .koi-section { background-image: url('/images/pond/lake-portrait-light.webp'); }
+  .pond-night { background-image: url('/images/pond/lake-portrait-dark.webp'); }
 }
 .koi-section:not(.is-ready) .koi-canvas { opacity: 0; }
 /* Cold starts and the static fallback show a frame of the actual school.
@@ -2782,6 +2819,8 @@ a.lab-card:hover {
   .koi-section:not(.is-ready) { background-image: url('/images/pond/portrait-light.webp'); }
   .koi-section:not(.is-ready) .pond-night { background-image: url('/images/pond/portrait-dark.webp'); }
 }
+
+/* Text and controls. One set of light ink on deep water, all day long. */
 .pond-sound-rail {
   position: absolute;
   inset: 0;
@@ -2796,132 +2835,226 @@ a.lab-card:hover {
   width: max-content;
   margin-left: auto;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
 }
-.pond-time,
+.pond-switch,
 .shore-sound button {
   display: inline-flex;
   align-items: center;
-  height: 44px;
-  color: var(--text);
-  background: var(--material);
-  border: 1px solid var(--glass-ring);
+  height: 56px;
+  color: #fff;
+  background: rgba(8, 28, 38, 0.46);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   border-radius: 999px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  transition: background-color .25s, border-color .25s, color .25s steps(2, jump-none);
-}
-.shore-sound button {
-  position: relative;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 15px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 550;
-}
-.shore-sound button::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
-}
-.shore-sound svg { width: 16px; height: 16px; }
-.shore-sound button:hover { color: var(--accent); }
-.shore-sound [role='status'] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 .pond-controls button {
   pointer-events: auto;
   cursor: pointer;
 }
-.pond-time button {
-  display: grid;
-  place-items: center;
-  height: 44px;
+.pond-controls button:focus-visible,
+.pond-dial:focus-within:has(input:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
-.pond-time .theme-switch { padding: 0 7px 0 0; }
-.pond-clock {
-  width: 44px;
+.shore-sound button {
+  justify-content: center;
+  width: 56px;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.shore-sound button:hover { background: rgba(8, 28, 38, 0.66); }
+.shore-sound svg { width: 20px; height: 20px; }
+.pond-dial {
+  --size: 96px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
-  color: inherit;
 }
-.pond-clock:hover { color: var(--accent); }
-.koi-section :is(.scene-titleblock, .koi-scrollcue) {
-  text-shadow: 0 1px 4px rgba(245, 255, 249, .28);
+.pond-dial button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(8, 28, 38, 0.5);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  touch-action: none;
 }
-.koi-section[data-theme='dark'] :is(.scene-titleblock, .koi-scrollcue) {
-  text-shadow: 0 1px 5px rgba(3, 10, 18, .65);
+.pond-controls .pond-dial button { cursor: grab; }
+.pond-controls .pond-dial button:active { cursor: grabbing; }
+/* The sky through one day, read clockwise from noon. */
+.pond-track {
+  position: absolute;
+  inset: 7.5%;
+  border-radius: 50%;
+  background: conic-gradient(#c3e9f3, #d5ebdf 40deg, #ffdc95 64deg, #ff9d4a 86deg, #de5f45 106deg, #5f4c89 128deg,
+    #26396a 152deg, #1c2d58 180deg, #2b4076 244deg, #b980a6 264deg, #ffbf92 283deg, #dcf0ee 316deg, #c3e9f3);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
 }
-@media (prefers-reduced-motion: reduce) {
-  .pond-controls *,
-  .pond-controls .theme-switch-thumb { transition: none; }
-  /* The header fades in place here. Clear its full height as it returns. */
-  .pond-controls {
-    top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));
-  }
+.pond-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  line-height: 1.1;
 }
-/* the koi overlay keeps the original full-bleed layout (not the hero's rail) */
+.pond-face b {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The name of the hour, or what a press will do. */
+.pond-phase { display: grid; place-items: center; height: 14px; font-size: 12px; }
+.pond-phase > * { grid-area: 1 / 1; transition: opacity var(--t-fast) var(--ease); }
+.pond-phase svg { width: 11px; height: 11px; opacity: 0; }
+.pond-dial:not([data-playing], [data-moving]) .pond-phase svg,
+.pond-dial button:is(:hover, :focus-visible) .pond-phase svg { opacity: 1; }
+.pond-dial:not([data-playing], [data-moving]) .pond-phase [data-phase],
+.pond-dial button:is(:hover, :focus-visible) .pond-phase [data-phase] { opacity: 0; }
+.pond-orbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pond-bead {
+  transform-origin: 48px 48px;
+  transform: rotate(var(--turn, 0deg));
+}
+.pond-knob { fill: #fff; filter: drop-shadow(0 1px 3px rgba(4, 20, 30, 0.45)); }
+.pond-bead-sun,
+.pond-bead-moon {
+  transform-origin: 48px 11px;
+  transform: rotate(calc(-1 * var(--turn, 0deg)));
+}
+.pond-bead-sun { fill: #f29a12; stroke: #f29a12; stroke-width: 1.5; stroke-linecap: round; opacity: clamp(0, (0.5 - var(--night, 0)) * 8, 1); }
+.pond-bead-moon { fill: #2c4274; opacity: clamp(0, (var(--night, 0) - 0.5) * 8, 1); }
+/* Arrows on both sides of the handle: it slides along the ring either way. */
+.pond-nudge {
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgba(4, 20, 30, 0.7));
+  opacity: 0;
+  transition: opacity var(--t-base) var(--ease);
+}
+.pond-dial:is([data-hint], :hover, :focus-within) .pond-nudge { opacity: 1; }
+.pond-dial[data-hint] .pond-nudge { animation: pond-nudge 1.8s var(--ease) infinite; }
+@keyframes pond-nudge { 50% { opacity: 0.35; } }
+/* Sits in the space the taller dial leaves under the other controls. */
+.pond-hint {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 64px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: rgba(8, 28, 38, 0.5);
+  opacity: 0;
+  translate: -6px 0;
+  transition: opacity var(--t-base) var(--ease), translate var(--t-base) var(--ease);
+}
+.pond-dial[data-hint] .pond-hint { opacity: 1; translate: none; }
+.pond-switch .theme-switch { padding: 0 13px; display: grid; place-items: center; height: 56px; }
+.pond-switch .theme-switch-track { background: rgba(255, 255, 255, 0.12); }
+.pond-switch .theme-switch-icon { color: rgba(255, 255, 255, 0.72); }
+.pond-switch :is(.is-light .theme-switch-icon--sun, .is-dark .theme-switch-icon--moon) { color: #fff; }
+.pond-switch .theme-switch .theme-switch-thumb { background: rgba(255, 255, 255, 0.24); }
+
 .koi-section .scene-overlay {
   max-width: none;
   width: auto;
   margin: 0;
   justify-content: flex-start;
-  padding: clamp(76px, 13vh, 148px) clamp(24px, 5vw, 78px) clamp(28px, 6vh, 64px);
+  padding: clamp(84px, 13vh, 148px) var(--gutter) clamp(28px, 6vh, 64px);
 }
 .scene-titleblock {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-width: min(92vw, 640px);
+  align-items: flex-start;
+  gap: 12px;
+  color: #fff;
+  text-shadow: 0 1px 14px rgba(4, 26, 36, 0.38);
 }
-.koi-section .scene-eyebrow {
-  gap: 9px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.koi-section .section-title { color: inherit; }
+.koi-section .section-mark { color: #ff7a5c; }
+.pond-cue {
+  max-width: 42ch;
+  font-size: var(--fs-read-lg);
+  line-height: 1.45;
+  text-wrap: balance;
 }
-.scene-title {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: clamp(2rem, 5vw, 3.4rem);
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-  color: var(--ink);
+@media (max-width: 560px) {
+  .pond-cue { max-width: 26ch; }
+  .pond-dial { --size: 88px; }
+  .pond-face b { font-size: 13px; }
+  /* Clear the dial on a short phone. */
+  .koi-section .scene-overlay { padding-top: clamp(118px, 14vh, 148px); }
 }
-.scene-title em {
-  font-style: italic;
-  color: var(--seal);
+.pond-cue span {
+  display: inline-block;
+  animation: hero-copy-in 520ms var(--ease) both;
 }
-.scene-cue {
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  letter-spacing: 0.1em;
-  text-transform: lowercase;
-  color: var(--ink2);
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
+/* The water is the button. A keyboard gets one of its own, on focus. */
+.pond-feed {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 550;
+  color: #10242b;
+  background: #fff;
+  text-shadow: none;
+  pointer-events: auto;
+  cursor: pointer;
 }
-.koi-section .scene-title {
-  color: var(--ink);
+.pond-feed:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.koi-section .scene-eyebrow,
-.koi-section .scene-cue {
-  color: var(--ink);
+.koi-tag {
+  position: absolute;
+  z-index: 2;
+  top: -76px;
+  left: 44px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: rgba(8, 28, 38, 0.52);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-base) var(--ease);
 }
-.scene-cue-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+/* A fine line from the shoulder of the fish up to its name. */
+.koi-tag::before {
+  content: '';
+  position: absolute;
+  left: -34px;
+  bottom: -30px;
+  width: 58px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.72);
+  rotate: -40deg;
 }
+.koi-tag[data-shown] { opacity: 1; }
+.koi-tag b { font-weight: 500; }
 .koi-scrollcue {
   position: absolute;
   left: 50%;
@@ -2929,24 +3062,28 @@ a.lab-card:hover {
   transform: translateX(-50%);
   z-index: 3;
   pointer-events: none;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink);
+  font-size: 13px;
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(8, 28, 38, 0.46);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .koi-scrollcue-arrow {
   display: inline-block;
   animation: koi-bob 2.4s var(--ease) infinite;
 }
-.mn-fish-slot {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
+@media (prefers-reduced-motion: reduce) {
+  .pond-controls *,
+  .pond-controls .theme-switch-thumb,
+  .koi-tag { transition: none; }
+  .pond-cue span, .pond-dial[data-hint] .pond-nudge { animation: none; }
+  /* The header fades in place here. Clear its full height as it returns. */
+  .pond-controls {
+    top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));
+  }
 }
 @keyframes koi-bob {
   0%,

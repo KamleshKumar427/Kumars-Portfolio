@@ -23,7 +23,7 @@ export const education: Education[] = [
   {
     degree: 'MSc Computer Science',
     school: 'University of Helsinki',
-    period: 'Sep 2025 — Mar 2027',
+    period: 'Sep 2025 — May 2027',
     logo: '/images/education/helsinki.svg',
     logoTheme: 'mono',
     focus:
@@ -36,7 +36,7 @@ export const education: Education[] = [
     ],
     stats: [
       { value: '4.9 / 5', label: 'Grade' },
-      { value: '85 / 90 ECTS', label: 'Coursework completed' },
+      { value: '90 / 90 ECTS', label: 'Coursework completed' },
       { value: 'Deep learning · retinal images', label: 'Master’s thesis · 30 ECTS · ongoing' },
       { value: '100%', label: 'Scholarship · merit-based' },
     ],

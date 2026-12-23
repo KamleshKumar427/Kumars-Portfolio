@@ -28,7 +28,7 @@ export const xstryv: Experience = {
   summary:
     "A startup recruitment platform connecting talent with companies, used by **3,000+** users and **250+** startups. Joined as the only engineer and a core team member, leading the platform’s technical side end-to-end.",
   points: [
-    "Built a **multi-user messaging system** between companies and talent, featuring in-chat acceptance/rejection workflows and scheduled Inngest background jobs to deliver **rate-limited email notifications**",
+    "Built a **multi-user messaging system** between companies and talent, featuring in-chat acceptance/rejection workflows and scheduled Inngest background jobs to deliver **rate-limited email notifications**.",
     "**Implemented a self-serve applicant workflow** so companies can independently manage hiring on the platform, with excel data export and bulk in-platform messaging announcements.",
     "Implemented **Upstash Redis caching layer** and Sentry error tracking from scratch, boosting **system performance** and **observability**.",
     "**Traced a race condition** between two signup paths that caused mismatched user IDs across database tables and metadata, diagnosed the root cause, and shipped a permanent fix.",

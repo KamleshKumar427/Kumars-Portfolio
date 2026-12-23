@@ -1,18 +1,6 @@
 import * as THREE from 'three'
+import { coats, koiVarieties } from './varieties'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-
-/** Each row supplies the ground, markings and accent on one fish. Length and
- * girth vary independently so an older, broader koi can swim beside a juvenile. */
-const coats = { patches: 0, metallic: 1, netted: 2, cap: 3 } as const
-
-export const koiVarieties = [
-  { name: 'Kohaku', coat: 'patches', base: '#ddd6bf', mark: '#b44525', accent: '#98391e', length: 1.02, girth: 1.04, fins: 1.00 },
-  { name: 'Ogon', coat: 'metallic', base: '#a58441', mark: '#b89b58', accent: '#82673a', length: 0.78, girth: 0.86, fins: 0.90 },
-  { name: 'Shiro Utsuri', coat: 'patches', base: '#373b38', mark: '#d2cfba', accent: '#b7b6a4', length: 0.95, girth: 1.10, fins: 1.12 },
-  { name: 'Sanke', coat: 'patches', base: '#e2d9c4', mark: '#bc572e', accent: '#353935', length: 0.88, girth: 0.94, fins: 0.93 },
-  { name: 'Asagi', coat: 'netted', base: '#78878a', mark: '#57696e', accent: '#af6242', length: 0.92, girth: 0.89, fins: 1.03 },
-  { name: 'Tancho', coat: 'cap', base: '#d6d3bd', mark: '#ac4127', accent: '#bcbda9', length: 0.74, girth: 0.93, fins: 1.18 },
-] as const
 
 type Point = [number, number, number]
 
@@ -115,10 +103,10 @@ export function createSchool(count: number) {
     ]), 1)
     // Eyes sit high on the sides, catching a small highlight as the fish turns.
     const eye = new THREE.SphereGeometry(1, 12, 8)
-    eye.scale(0.026,0.024,0.031).translate(side*0.119,0.045,0.464)
+    eye.scale(0.0185,0.0195,0.0225).translate(side*0.1175,0.042,0.466)
     add(eye, 2)
     const pupil = new THREE.SphereGeometry(1, 10, 8)
-    pupil.scale(0.017,0.016,0.019).translate(side*0.131,0.055,0.469)
+    pupil.scale(0.0125,0.0142,0.0160).translate(side*0.1255,0.0475,0.4685)
     add(pupil, 3)
     const whisker = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side*0.050,-0.028,0.58), new THREE.Vector3(side*0.075,-0.047,0.589),
@@ -152,7 +140,7 @@ export function createSchool(count: number) {
   geometry.setAttribute('swim', swim)
 
   const material = new THREE.MeshStandardMaterial({
-    roughness: 0.56, metalness: 0, envMapIntensity: 0.40,
+    roughness: 0.43, metalness: 0, envMapIntensity: 0.40,
     transparent: true, side: THREE.DoubleSide, forceSinglePass: true,
   })
   material.onBeforeCompile = shader => {
@@ -204,6 +192,7 @@ export function createSchool(count: number) {
       flat varying vec3 ground, markings, accent;
       varying vec2 finUv;
       flat varying float part, variety, coat;
+      float relief = 0.0;
       float marking(vec2 p, vec2 center, vec2 radius) {
         return 1.0-smoothstep(0.87,1.03,length((p-center)/radius));
       }
@@ -231,14 +220,20 @@ export function createSchool(count: number) {
       rows.y += 0.5*mod(floor(rows.x),2.0);
       float rim = smoothstep(0.34,0.53,length(fract(rows)-0.5));
       float detail = (1.0-smoothstep(0.30,0.42,skin.z))*(1.0-smoothstep(0.22,0.75,fwidth(p.x)*35.0));
-      pigment *= 1.0-detail*rim*(coat == ${coats.netted}.0 ? 0.52 : 0.23);
+      pigment *= 1.0-detail*rim*(coat == ${coats.netted}.0 ? 0.52 : 0.17);
+      // Each scale is a shallow dome, lifted at its trailing edge.
+      if (part == 0.0) relief = detail*(0.0042*(1.0-rim) + 0.0030*fract(rows.x));
+      // Colour deepens along the spine and pales toward the belly.
+      pigment *= 0.86 + 0.20*smoothstep(0.02,0.22,abs(p.y));
       float gill = (1.0-smoothstep(0.0,0.014,abs(skin.z-(0.31+1.8*skin.y*skin.y))))*smoothstep(0.10,0.15,abs(skin.x));
       pigment *= 1.0-0.23*gill;
       if (part == 1.0) {
         float ray = pow(0.5+0.5*cos(6.283*finUv.x*12.0),4.0);
-        pigment = mix(ground*0.62,vec3(0.20,0.19,0.135),0.48+0.25*finUv.y)*(0.82+0.38*ray);
-        diffuseColor.a *= 1.0-finUv.y*(0.38-0.16*ray);
-      } else if (part == 2.0) pigment = vec3(0.22,0.16,0.076);
+        // Fins are a clear film over fine rays, tinted where they leave the body.
+        vec3 film = mix(ground, vec3(0.62,0.60,0.50), 0.55);
+        pigment = mix(mix(pigment,film,0.45), film, smoothstep(0.0,0.45,finUv.y))*(0.72+0.42*ray);
+        diffuseColor.a *= mix(0.94, 0.42+0.34*ray, smoothstep(0.05,0.85,finUv.y));
+      } else if (part == 2.0) pigment = mix(ground, vec3(0.20,0.14,0.055), 0.72);
       else if (part == 3.0) pigment = vec3(0.006,0.009,0.010);
       else if (part == 4.0) {
         // Carry the individual coat up to the lip. Only the inner fold
@@ -248,6 +243,15 @@ export function createSchool(count: number) {
         pigment = mix(pigment,lining,fold);
       }
       diffuseColor.rgb = pigment;
+    `).replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition);
+      vec3 r1 = cross(dy,normal), r2 = cross(normal,dx);
+      float area = dot(dx,r1);
+      normal = normalize(abs(area)*normal + sign(area)*(dFdx(relief)*r1 + dFdy(relief)*r2));
+    `).replace('#include <metalnessmap_fragment>', `
+      #include <metalnessmap_fragment>
+      if (coat == ${coats.metallic}.0 && part != 1.0) { metalnessFactor = 0.42; roughnessFactor = 0.34; }
     `)
   }
   return { geometry, material, swim }

@@ -1,16 +1,24 @@
 import { useEffect, useRef } from 'react'
 
+type Props = {
+  /** The section it lives over. */
+  within?: string
+  className?: string
+  /** How much of the way it moves each frame. 1 stays exactly under the pointer. */
+  glide?: number
+}
+
 /**
  * A soft sumi ink-dab cursor, active only while the pointer is over the hero.
  * Follows the pointer with a whisper of lag (like a brush gliding), shrinks on
  * press, and hides the native cursor. Fine pointers only — touch/coarse devices
- * keep their normal behaviour untouched.
+ * keep their normal behaviour untouched. The koi pond uses it to hold food.
  */
-export function InkCursor() {
+export function InkCursor({ within = 'hero', className = 'ink-cursor', glide = 0.5 }: Props) {
   const dabRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const hero = document.getElementById('hero')
+    const hero = document.getElementById(within)
     const dab = dabRef.current
     if (!hero || !dab) return
     if (!window.matchMedia('(pointer: fine)').matches) return
@@ -26,8 +34,8 @@ export function InkCursor() {
 
     const loop = () => {
       // ease toward the pointer — small factor = subtle inky glide
-      x += (targetX - x) * 0.5
-      y += (targetY - y) * 0.5
+      x += (targetX - x) * glide
+      y += (targetY - y) * glide
       dab.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
       raf = requestAnimationFrame(loop)
     }
@@ -35,6 +43,7 @@ export function InkCursor() {
     const onMove = (e: PointerEvent) => {
       targetX = e.clientX
       targetY = e.clientY
+      dab.classList.toggle('is-over-control', Boolean((e.target as Element).closest('button, a, input')))
       if (!visible) {
         visible = true
         // jump the dab to the pointer on first appearance (no glide-in from corner)
@@ -64,7 +73,7 @@ export function InkCursor() {
       window.removeEventListener('pointerup', onUp)
       cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [within, glide])
 
-  return <div ref={dabRef} className="ink-cursor" aria-hidden="true" />
+  return <div ref={dabRef} className={className} aria-hidden="true" />
 }

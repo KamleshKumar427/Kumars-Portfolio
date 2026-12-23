@@ -12,7 +12,7 @@
  *    · bounds     — soft containment inside the pond circle
  *
  *  Per-fish randomized maxSpeed/phase keeps it alive & slightly chaotic.
- *  n ≤ 6 → the O(n²) neighbour loop is free; this stays at 60fps.
+ *  n ≤ 8 → the O(n²) neighbour loop is free; this stays at 60fps.
  * ════════════════════════════════════════════════════════════════
  */
 import * as THREE from 'three'
@@ -32,6 +32,12 @@ export type Boid = {
   length: number
   reach: number
   lift: number
+  /** Distance below the surface, and where this fish means to be. */
+  depth: number
+  cruise: number
+  /** Koi kick, then glide. 1 at full stroke, 0 while coasting. */
+  gait: number
+  stroke: number
   emerged: boolean
   nextRise: number
   target: Pellet | null
@@ -79,14 +85,22 @@ const openingSchool = [
   { x: -0.18, z: 0.53, heading: 1.84, size: 0.92 },
   { x: -0.62, z: -0.10, heading: 1.12, size: 0.90 },
   { x: 0.05, z: -0.11, heading: -0.55, size: 1.02 },
+  { x: 0.78, z: -0.20, heading: -1.90, size: 1.00 },
+  { x: -0.12, z: -0.62, heading: 0.60, size: 1.04 },
 ]
+
+/** Where the visitor's hand rests over the water, and how inviting it is. */
+export type Lure = { x: number; z: number; pull: number }
+
+/** The water under the opening text. Koi swim round it unless food lands there. */
+export type Shade = { x: number; z: number; width: number; depth: number }
 
 export function createBoids(cfg: KoiConfig): Boid[] {
   const boids: Boid[] = []
   for (let i = 0; i < cfg.fishCount; i++) {
     const start = openingSchool[i % openingSchool.length]
     boids.push({
-      pos: new THREE.Vector3(start.x * cfg.swimHalfWidth, 0, start.z * cfg.swimHalfDepth),
+      pos: new THREE.Vector3(start.x * cfg.swimHalfWidth, 0, cfg.swimCentre + start.z * cfg.swimHalfDepth),
       heading: start.heading,
       yawRate: 0,
       vel: new THREE.Vector3(Math.sin(start.heading), 0, Math.cos(start.heading)).multiplyScalar(
@@ -100,6 +114,10 @@ export function createBoids(cfg: KoiConfig): Boid[] {
       length: 0,
       reach: 0,
       lift: 0,
+      depth: 0.2 + 0.36 * (i % 4),
+      cruise: 0.2 + 0.36 * (i % 4),
+      gait: i * 1.7,
+      stroke: 0.5,
       emerged: false,
       nextRise: 1.2 + i * 2.8,
       target: null,
@@ -117,6 +135,8 @@ export function stepBoids(
   dt: number,
   cfg: KoiConfig,
   reduced: boolean,
+  lure: Lure,
+  text: Shade,
 ) {
   const { weights: w, radii: r } = cfg
 
@@ -132,8 +152,10 @@ export function stepBoids(
     for (const o of boids) {
       if (o === b) continue
       const dist = b.pos.distanceTo(o.pos)
-      if (dist < r.separation && dist > 0) {
-        diff.copy(b.pos).sub(o.pos).divideScalar(dist * dist)
+      // Fish at different depths can pass over one another.
+      const level = 1 - THREE.MathUtils.smoothstep(Math.abs(b.depth - o.depth), 0.28, 0.8)
+      if (dist < r.separation && dist > 0 && level > 0) {
+        diff.copy(b.pos).sub(o.pos).multiplyScalar(level / (dist * dist))
         sep.add(diff)
         sepCount++
       }
@@ -161,13 +183,17 @@ export function stepBoids(
     // Soft bounds: steer back toward centre as fish near the elliptical rim.
     bnd.set(0, 0, 0)
     const nx = b.pos.x / cfg.swimHalfWidth
-    const nz = b.pos.z / cfg.swimHalfDepth
+    const nz = (b.pos.z - cfg.swimCentre) / cfg.swimHalfDepth
     const e = Math.hypot(nx, nz)
     if (e > 0.82) {
-      center.copy(b.pos).multiplyScalar(-1)
+      center.set(-b.pos.x, 0, cfg.swimCentre - b.pos.z)
       if (center.lengthSq() > 0) center.normalize()
       bnd.copy(center).multiplyScalar((e - 0.82) / 0.18)
     }
+    const tx = (b.pos.x - text.x) / text.width
+    const tz = (b.pos.z - text.z) / text.depth
+    const under = 1.25 - Math.hypot(tx, tz)
+    if (under > 0) bnd.add(diff.set(tx * text.depth, 0, tz * text.width).normalize().multiplyScalar(3.4 * under))
 
     // Approach the nearest available grain nose first. Braking a head
     // length early leaves room for the mouth, even on a large koi.
@@ -202,18 +228,35 @@ export function stepBoids(
       acc.addScaledVector(bnd, w.bounds)
     }
 
+    // A still hand over the water usually means food. The nearest few come
+    // up to look and hang just short of it.
+    let curious = 0
+    if (!feeding && lure.pull > 0) {
+      diff.set(lure.x - b.pos.x, 0, lure.z - b.pos.z)
+      const away = diff.length()
+      curious = lure.pull * (1 - THREE.MathUtils.smoothstep(away, 1.4, 3.8))
+      const speed = THREE.MathUtils.clamp((away - b.reach - 0.3) * 0.9, -0.2, b.maxSpeed)
+      seek.copy(diff).normalize().multiplyScalar(speed).sub(b.vel)
+      acc.multiplyScalar(1 - 0.6 * curious).addScaledVector(seek, 1.5 * curious)
+      if (curious > 0.3 && away < b.reach + 1.1) facing = Math.atan2(diff.x, diff.z)
+    }
+
     limit(acc, MAX_FORCE)
     b.vel.addScaledVector(acc, swimDt * 3)
     b.vel.y = 0
+    b.gait += swimDt * (feeding ? 3.4 : 1.15 + 0.12 * b.size)
+    b.stroke = feeding ? 1 : THREE.MathUtils.smoothstep(Math.sin(b.gait) + 0.35 * Math.sin(0.37 * b.gait), -0.35, 0.75)
+    if (!feeding) b.vel.multiplyScalar(Math.exp(-swimDt * 0.55 * (1 - b.stroke)))
     limit(b.vel, b.maxSpeed * (feeding ? cfg.fedSpeedBoost : 1))
-    if (!feeding && b.vel.length() < MIN_SPEED) {
+    if (!feeding && curious < 0.3 && b.vel.length() < MIN_SPEED) {
       b.vel.set(Math.sin(b.heading), 0, Math.cos(b.heading)).multiplyScalar(MIN_SPEED)
     }
     b.pos.addScaledVector(b.vel, swimDt)
 
     // Follow the moving grain rather than the braking velocity at the
     // end of a turn. Wrap around +/- pi so a turn never spins the fish.
-    if (!feeding || gap > 0.65) facing = Math.atan2(b.vel.x, b.vel.z)
+    const looking = curious > 0.3 && b.pos.distanceTo(seek.set(lure.x, b.pos.y, lure.z)) < b.reach + 1.1
+    if (!looking && (!feeding || gap > 0.65)) facing = Math.atan2(b.vel.x, b.vel.z)
     const angle = b.bite ? 0 : facing - b.heading
     const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
     // Ease the turn itself as well as the heading. When a neighbour takes
@@ -229,5 +272,12 @@ export function stepBoids(
     const breath = reduced ? 0 : 1 - THREE.MathUtils.smoothstep(Math.abs(b.nextRise + 1.55), 0.4, 1.55)
     const rise = waiting ? 0 : Math.max(breath, b.bite ? 1 : approach)
     b.lift += (rise - b.lift) * (1 - Math.exp(-dt * (rise > b.lift ? 5 : 2.6)))
+
+    // Drift between levels while cruising. Food and breath bring them up
+    // early, so the head only tips once the body has reached the film.
+    if (Math.random() < dt * 0.045) b.cruise = THREE.MathUtils.lerp(...cfg.cruise, Math.random())
+    const surfacing = (feeding && distance < 4.5) || b.nextRise < 1.6
+    const level = surfacing ? (waiting ? 0.34 : 0) : b.cruise * (1 - 0.75 * curious)
+    b.depth += (level - b.depth) * (1 - Math.exp(-dt * (surfacing ? 2.6 : 0.55)))
   }
 }

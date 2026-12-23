@@ -3,17 +3,17 @@ import graniteUrl from '../../assets/granite-bed.webp'
 import nightPinesUrl from '../../assets/night-pines.webp'
 import { waterBed } from './waterBed'
 import { surfWaves } from './surfWaves'
-import { koiConfig } from '../koiConfig'
+import { koiConfig, wakeLimits } from '../koiConfig'
 
 // Both maps cover a margin outside the screen. A ray through the edge of
 // the surface can see a patch of the bed beyond the viewport.
 const MARGIN = 0.74
 const MAX_WAKES = 12
-const MAX_FISH = koiConfig.fishCount
+// Every koi stirs the water with its tail, and the visitor with a fingertip.
+const MAX_KICKS = koiConfig.fishCount + 1
 const WAKE_SECONDS = 2.25
-const RAYS_X = 320
-const RAYS_Y = 240
-const SPOT_WIDTH = 3.8
+const RAYS_X = 300
+const RAYS_Y = 216
 const flatVertex = /* glsl */ `
   varying vec2 coord;
   void main() {
@@ -29,7 +29,7 @@ const normalsFragment = /* glsl */ `
   uniform vec2 cell;
   uniform float waveStep, retention;
   uniform int kickCount;
-  uniform vec3 kicks[${MAX_FISH}];
+  uniform vec3 kicks[${MAX_KICKS}];
   uniform float aspect, time;
   uniform float night;
   uniform int wakeCount;
@@ -46,25 +46,20 @@ const normalsFragment = /* glsl */ `
     vec2 ripplePosition = position + mix(0.008,0.034,breaker.strength)*sin(breaker.phase)*breaker.gradient
                         - 0.015*time*normalize(vec2(aspect,-1.0));
     float scale = mix(1.55, 1.0, landscape);
-    mat2 direction = mat2(0.866, 0.5, -0.5, 0.866);
-    vec2 p = direction * ripplePosition * scale * 2.45;
 
-    // Gradients of crossing travelling waves. Long swells bend the shorter
-    // waves, giving the refracted light a continuously changing footprint.
-    vec2 longWave = vec2(4.2, -3.6);
-    float swell = dot(p, longWave) + time*0.19;
-    float crossSwell = dot(p, vec2(7.1, 5.8)) - time*0.26;
-    vec2 slope = vec2(0.078, 0.045) * cos(dot(p, vec2(8.1, 4.7)) - time*0.49)
-               + vec2(-0.055, 0.092) * cos(dot(p, vec2(-7.4, 12.3)) + time*0.61);
-    vec2 a = vec2(25.5, 9.5), b = vec2(-18.4, 29.6), c = vec2(37.0, -42.0);
-    slope += 0.0051 * (a + 2.1*longWave*cos(swell) + 1.3*vec2(7.1,5.8)*cos(crossSwell))
-           * cos(dot(p,a) + 2.1*sin(swell) + 1.3*sin(crossSwell) - time*0.85);
-    float side = 8.7*p.x + 0.34*time;
-    slope += 0.0039 * (b + vec2(14.8*cos(side),0.0))
-           * cos(dot(p,b) + 1.7*sin(side) + time*0.94);
-    slope += 0.0011 * (c + 1.9*longWave*cos(swell))
-           * cos(dot(p,c) + 1.9*sin(swell) + time*1.03);
-    slope = slope * direction * 0.36;
+    // Ripples run every way at once, each bending the ones that ride on it.
+    // They are small beside a koi and all equally curved, so they only just
+    // focus the sun by the time it reaches the shelf: a fine, faint net.
+    vec2 slope = vec2(0.0), p = ripplePosition * scale;
+    float heading = 0.7, reach = 19.0;
+    for (int i=0; i<8; ++i) {
+      vec2 way = vec2(cos(heading), sin(heading));
+      float lean = cos(dot(p,way)*reach + time*(0.34 + 0.115*sqrt(reach)) + float(i*i));
+      slope += way * lean * 1.3/reach;
+      p += vec2(-way.y,way.x) * lean * 0.60/reach + way * lean * 0.22/reach;
+      heading += 2.39996;
+      reach *= 1.17;
+    }
     if (night > 0.0) {
       // Long, low wind ripples break up the reflected branches.
       vec2 q = ripplePosition * scale;
@@ -72,7 +67,7 @@ const normalsFragment = /* glsl */ `
       float capillary = dot(q, vec2(-16.0, 198.0)) + 1.9*sin(10.0*q.x + 3.8*q.y) - time*1.45;
       float breeze = 0.029 + 0.017*sin(6.0*q.x + 2.0*sin(4.0*q.y) - time*0.24);
       vec2 ripples = vec2(0.10, 1.0)*breeze*(cos(wind) + 0.29*cos(capillary));
-      slope = mix(slope, 0.44*slope + ripples, night);
+      slope = mix(slope, 0.50*slope + ripples, night);
     }
 
     // A rounded trough and a steeper crest tilt the daylight and the
@@ -98,26 +93,27 @@ const normalsFragment = /* glsl */ `
     vec2 h = vec2(0.0);
     if (retention > 0.0) {
       h = texture2D(previousSurface, coord).zw;
-      float l = texture2D(previousSurface, coord - vec2(cell.x,0)).z;
-      float r = texture2D(previousSurface, coord + vec2(cell.x,0)).z;
-      float b = texture2D(previousSurface, coord - vec2(0,cell.y)).z;
-      float t = texture2D(previousSurface, coord + vec2(0,cell.y)).z;
-      float force = l+r+b+t - 4.0*h.x;
+      vec2 l = texture2D(previousSurface, coord - vec2(cell.x,0)).zw;
+      vec2 r = texture2D(previousSurface, coord + vec2(cell.x,0)).zw;
+      vec2 b = texture2D(previousSurface, coord - vec2(0,cell.y)).zw;
+      vec2 t = texture2D(previousSurface, coord + vec2(0,cell.y)).zw;
+      vec2 around = l+r+b+t - 4.0*h;
+      float force = around.x;
       // The tail pushes down a small patch and lifts the surrounding rim.
       // Their integrals cancel, keeping the average water level steady.
       float radius = 0.024 / scale;
       float cells = radius / (cell.y * extent.y);
       float gain = 1.15 / max(4.0, cells*cells);
-      for (int i=0; i<${MAX_FISH}; ++i) {
+      for (int i=0; i<${MAX_KICKS}; ++i) {
         if (i >= kickCount) break;
         vec2 d = (position - kicks[i].xy * screen) / radius;
         float d2 = dot(d,d);
         force -= kicks[i].z * gain * (1.0-d2) * exp(-d2);
       }
-      h.y += waveStep * force;
+      h.y += waveStep * force + ${wakeLimits.viscosity.toFixed(3)} * around.y;
       h.x += waveStep * h.y;
       h *= retention;
-      vec2 wake = 0.5 * vec2(r-l,t-b);
+      vec2 wake = 0.5 * vec2(r.x-l.x,t.x-b.x);
       // Soften the steepest slopes when several koi feed together.
       slope += wake * inversesqrt(1.0 + 44.0*dot(wake,wake));
     }
@@ -125,12 +121,14 @@ const normalsFragment = /* glsl */ `
   }
 `
 
+// Follow a sheet of sunlight down through the surface to the bed. Where the
+// ripples squeeze it the same light covers less ground and burns brighter.
 const lightVertex = /* glsl */ `
   uniform sampler2D normals;
   uniform vec2 extent;
   uniform float depth, aspect;
   uniform vec3 light;
-  uniform float spotSize;
+  varying vec2 sheet;
   ${waterBed}
 
   void main() {
@@ -139,26 +137,24 @@ const lightVertex = /* glsl */ `
     vec2 point = (uv - 0.5) * extent + 0.5 * vec2(aspect, 1.0);
     vec2 slope = ray.xy / -ray.z;
     vec2 bed = uv + slope * bedIntersection(point, slope, depth, aspect) / extent;
+    sheet = uv;
     gl_Position = vec4(bed * 2.0 - 1.0, 0.0, 1.0);
-    gl_PointSize = spotSize;
   }
 `
 const lightFragment = /* glsl */ `
+  varying vec2 sheet;
+  uniform vec2 pixels;
   void main() {
-    // Give each ray a soft footprint representing the angular width of the
-    // light. Where the ripples focus several rays their energy adds.
-    vec2 r = 2.0*gl_PointCoord - 1.0;
-    float weight = max(1.0-dot(r,r), 0.0);
-    // Integral of (1-r²)² over a unit disc is pi/3. Eight units of
-    // irradiance fit in the byte target, one unit for a flat water surface.
-    float energy = weight*weight * ${(12 / (Math.PI * 8 * SPOT_WIDTH ** 2)).toFixed(7)};
-    gl_FragColor = vec4(vec3(energy), 1.0);
+    // Sunlight entering per pixel of bed: one for a flat surface.
+    vec2 across = dFdx(sheet)*pixels, along = dFdy(sheet)*pixels;
+    gl_FragColor = vec4(vec3(min(abs(across.x*along.y - across.y*along.x), 9.0)), 1.0);
   }
 `
 
-function target(type: THREE.TextureDataType) {
+function target(type: THREE.TextureDataType, mipmaps = false) {
   return new THREE.WebGLRenderTarget(1, 1, {
-    type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+    type, generateMipmaps: mipmaps, magFilter: THREE.LinearFilter,
+    minFilter: mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
     depthBuffer: false, stencilBuffer: false,
   })
 }
@@ -170,16 +166,18 @@ export function waterUniforms() {
     bedLight: { value: null },
     graniteBed: { value: null },
     bedDetail: { value: 0 },
-    nightSky: { value: null },
-    skyDetail: { value: 0 },
+    pines: { value: null },
+    pineDetail: { value: 0 },
     waterExtent: { value: new THREE.Vector2(1, 1) },
     bedTexel: { value: new THREE.Vector2() },
   }
 }
 
 export class WaterSurface {
-  private nightSky: THREE.Texture | null = null
-  private skyLoadedAt = Infinity
+  private pinesLoadedAt = Infinity
+  private pines = new THREE.TextureLoader().load(nightPinesUrl, () => {
+    this.pinesLoadedAt = performance.now()
+  })
   private bedLoadedAt = Infinity
   private granite = new THREE.TextureLoader().load(graniteUrl, () => {
     this.bedLoadedAt = performance.now()
@@ -187,7 +185,7 @@ export class WaterSurface {
   private normals = target(THREE.HalfFloatType)
   private nextNormals = target(THREE.HalfFloatType)
   private hasHistory = false
-  private light = target(THREE.UnsignedByteType)
+  private light = target(THREE.HalfFloatType, true)
   private camera = new THREE.Camera()
   private scene = new THREE.Scene()
   private wakes: { x: number; y: number; strength: number; start: number }[] = []
@@ -200,7 +198,7 @@ export class WaterSurface {
       previousSurface: { value: null }, cell: { value: new THREE.Vector2() },
       waveStep: { value: 0 }, retention: { value: 0 },
       kickCount: { value: 0 },
-      kicks: { value: Array.from({ length: MAX_FISH }, () => new THREE.Vector3()) },
+      kicks: { value: Array.from({ length: MAX_KICKS }, () => new THREE.Vector3()) },
       wakeCount: { value: 0 },
       wakes: { value: Array.from({ length: MAX_WAKES }, () => new THREE.Vector4()) },
     },
@@ -210,12 +208,12 @@ export class WaterSurface {
     vertexShader: lightVertex, fragmentShader: lightFragment,
     uniforms: {
       extent: { value: this.extent }, normals: { value: this.normals.texture },
-      aspect: { value: 1 }, depth: { value: 0 }, light: { value: new THREE.Vector3() }, spotSize: { value: 1 },
+      aspect: { value: 1 }, depth: { value: 0 }, light: { value: new THREE.Vector3() }, pixels: { value: new THREE.Vector2() },
     },
-    transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false,
+    transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
   })
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.waveMaterial)
-  private grid = new THREE.Points(new THREE.PlaneGeometry(2, 2, RAYS_X, RAYS_Y).setIndex(null), this.lightMaterial)
+  private grid = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, RAYS_X, RAYS_Y), this.lightMaterial)
 
   constructor(start = performance.now()) {
     this.start = start
@@ -229,18 +227,18 @@ export class WaterSurface {
     this.waveMaterial.uniforms.aspect.value = aspect
     this.lightMaterial.uniforms.aspect.value = aspect
     const ratio = this.extent.x / this.extent.y
-    const h = Math.min(600, Math.ceil(height * 0.72), Math.round(960 / ratio))
+    const h = Math.min(760, Math.ceil(height * 0.86), Math.round(1180 / ratio))
     this.light.setSize(Math.round(h * ratio), h)
-    this.normals.setSize(Math.ceil(h * ratio * 0.7), Math.ceil(h * 0.7))
+    this.normals.setSize(Math.ceil(h * ratio * 0.56), Math.ceil(h * 0.56))
     this.nextNormals.setSize(this.normals.width, this.normals.height)
     this.waveMaterial.uniforms.cell.value.set(1 / this.normals.width, 1 / this.normals.height)
     this.hasHistory = false
-    this.lightMaterial.uniforms.spotSize.value = SPOT_WIDTH * Math.sqrt(this.light.width*h / (RAYS_X*RAYS_Y))
+    this.lightMaterial.uniforms.pixels.value.set(this.light.width, h)
   }
 
   kick(x: number, y: number, strength: number) {
     const waves = this.waveMaterial.uniforms
-    if (waves.kickCount.value >= MAX_FISH) return
+    if (waves.kickCount.value >= MAX_KICKS) return
     waves.kicks.value[waves.kickCount.value++].set(x, y, strength)
   }
 
@@ -251,18 +249,16 @@ export class WaterSurface {
 
   render(
     renderer: THREE.WebGLRenderer, display: THREE.ShaderMaterial,
-    dt: number, depth: number, keyLight: THREE.Vector3,
+    dt: number, depth: number, sunDirection: THREE.Vector3, night: number,
   ) {
     const now = performance.now()
-    const night = display.uniforms.darkMode.value
     while (this.wakes.length && now - this.wakes[0].start > WAKE_SECONDS * 1000) this.wakes.shift()
     const waves = this.waveMaterial.uniforms
     waves.night.value = night
     waves.previousSurface.value = this.normals.texture
-    // Advance at 0.12 screen heights/sec. Stay below the 2D stability
-    // limit of 1/sqrt(2) grid cells per step, even on a slow frame.
-    waves.waveStep.value = Math.min(0.66, dt * 0.12 * this.normals.height / this.extent.y)
-    waves.retention.value = this.hasHistory && dt < 0.25 ? Math.exp(-1.55 * dt) : 0
+    // Advance at 0.12 screen heights/sec, a little slower on a slow frame.
+    waves.waveStep.value = Math.min(wakeLimits.step, dt * 0.12 * this.normals.height / this.extent.y)
+    waves.retention.value = this.hasHistory && dt < 0.25 ? Math.exp(-1.2 * dt) : 0
     waves.time.value = (now - this.start) / 1000
     display.uniforms.waveTime.value = waves.time.value
     waves.wakeCount.value = this.wakes.length
@@ -279,19 +275,14 @@ export class WaterSurface {
     this.normals = this.nextNormals
     this.nextNormals = previous
 
-    if (night > 0) {
-      if (!this.nightSky) {
-        this.nightSky = new THREE.TextureLoader().load(nightPinesUrl, () => {
-          this.skyLoadedAt = performance.now()
-        })
-      }
-      display.uniforms.nightSky.value = this.nightSky
-      display.uniforms.skyDetail.value = THREE.MathUtils.clamp((now - this.skyLoadedAt) / 350, 0, 1)
-    }
+    // The same pines lean over the water all day. Their reflection only
+    // stands out once the sky behind them outshines the bed.
+    display.uniforms.pines.value = this.pines
+    display.uniforms.pineDetail.value = THREE.MathUtils.clamp((now - this.pinesLoadedAt) / 350, 0, 1)
     if (night < 1) {
       this.lightMaterial.uniforms.normals.value = this.normals.texture
       this.lightMaterial.uniforms.depth.value = depth
-      this.lightMaterial.uniforms.light.value.copy(keyLight)
+      this.lightMaterial.uniforms.light.value.copy(sunDirection)
       this.quad.visible = false
       this.grid.visible = true
       renderer.setRenderTarget(this.light)
@@ -309,7 +300,7 @@ export class WaterSurface {
   }
 
   dispose() {
-    this.nightSky?.dispose()
+    this.pines.dispose()
     this.granite.dispose()
     this.light.dispose()
     this.normals.dispose()

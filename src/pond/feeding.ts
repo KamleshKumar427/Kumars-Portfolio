@@ -73,13 +73,14 @@ export function biteOpening(progress: number) {
 }
 
 const throat = new Vector3()
+/** Return true at the end of a bite, once the grain is down. */
 export function stepBite(b: Boid, lips: Vector3, pose: Matrix4, dt: number, cfg: KoiConfig) {
   // Two snouts can approach the same grain. Only the first one to reach
   // it may take it, and only after the grain has broken the water.
   if (!b.bite) {
     const target = b.target
-    if (!target?.landed || target.taken || b.lift <= 0.68) return
-    if (Math.hypot(lips.x - target.pos.x, lips.z - target.pos.z) >= cfg.radii.eat) return
+    if (!target?.landed || target.taken || b.lift <= 0.68 || b.depth > 0.14) return false
+    if (Math.hypot(lips.x - target.pos.x, lips.z - target.pos.z) >= cfg.radii.eat) return false
     target.taken = true
     b.bite = target
   }
@@ -97,7 +98,9 @@ export function stepBite(b: Boid, lips: Vector3, pose: Matrix4, dt: number, cfg:
     p.taken = false
     b.bite = null
     b.progress = 0
+    return true
   }
+  return false
 }
 
 /** Prefer a grain ahead of the snout over one underneath the belly. */

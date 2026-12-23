@@ -1,6 +1,6 @@
 /**
  * ════════════════════════════════════════════════════════════════
- *  "Feed my pet" — the Lab chapter's interactive koi pond (§8 Fish).
+ *  "Feed my koi" — the interactive pond in the middle of the page.
  *
  *  · Prepares one frame at idle and sleeps until the pond is visible.
  *  · Finite GSAP ScrollTrigger pin; releases on first feed OR ~6s.
@@ -20,6 +20,7 @@ import {
   type ReactNode,
   type RefObject,
   type MouseEvent,
+  type PointerEvent,
 } from 'react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { detectPondTier } from './capability'
@@ -28,7 +29,11 @@ import { ShoreSound, type PondSoundHandle } from './ShoreSound'
 import { usePondPin } from './usePondPin'
 import { usePondCycle } from './usePondCycle'
 import { ThemeSwitch } from '../components/ThemeToggle'
+import { InkCursor } from '../hero/InkCursor'
 import { useIsDark } from '../hooks/useIsDark'
+import { PondDial } from './PondDial'
+import { PondCue, type PondCueHandle } from './PondCue'
+import type { Hand, Tap } from './PondScene'
 
 const PondCanvas = lazy(() => import('./PondCanvas'))
 
@@ -68,18 +73,22 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   const [waveStart] = useState(() => performance.now())
   const [failed, setFailed] = useState(false)
   const [active, setActive] = useState(false)
+  const [arrived, setArrived] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [renderer, setRenderer] = useState<'water' | 'school' | null>(null)
   const ready = renderer !== null
   const fedRef = useRef(false)
-  const feedQueue = useRef<{ x: number; y: number }[]>([])
+  const feedQueue = useRef<Tap[]>([])
+  const hand = useRef<Hand>({ x: 0, y: 0, over: false })
+  const pour = useRef<{ x: number; y: number } | null>(null)
+  const tagRef = useRef<HTMLDivElement>(null)
+  const cueRef = useRef<PondCueHandle>(null)
   const timerRef = useRef<number | undefined>(undefined)
 
   const interactive = tier !== 'none' && !failed
   const pinEnabled = interactive && !reduced
-  const { night, ring, backdrop, playing, dark, selectedDark, togglePlay, toggleTheme } =
-    usePondCycle(active && (ready || !interactive), pageDark, reduced)
-  const cycleLabel = `${playing ? 'Pause' : 'Play'} pond day and night cycle`
+  const { dial, light, hour, backdrop, playing, dark, hold, togglePlay, toggleTheme } =
+    usePondCycle(active && (ready || !interactive), arrived, pageDark, reduced)
 
   const onEnterRef = useRef<() => void>(() => {})
   const release = usePondPin(sectionRef, {
@@ -102,22 +111,52 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   }, [fadeAndRelease])
 
   // First feed ends the pin immediately; later feeds just keep pulling the school.
-  function handleFeed(event: MouseEvent<HTMLElement>) {
-    if (!interactive || (event.target as Element).closest('button')) return
-    const rect = event.currentTarget.getBoundingClientRect()
+  const feed = useCallback((tap: Tap) => {
     // Keep taps made during a cold start. The 3D scene consumes them on its
     // next frame using the same camera as a tap on already-moving water.
     if (feedQueue.current.length >= cfg.limits.maxFoodPoints) feedQueue.current.shift()
-    feedQueue.current.push({
-      x: 2 * (event.clientX - rect.left) / rect.width - 1,
-      y: 1 - 2 * (event.clientY - rect.top) / rect.height,
-    })
+    feedQueue.current.push(tap)
+    cueRef.current?.dropped()
     if (fedRef.current) return
     fedRef.current = true
     window.clearTimeout(timerRef.current)
     fadeAndRelease()
+  }, [cfg, fadeAndRelease])
+
+  const overControls = (event: { target: EventTarget }) => Boolean((event.target as Element).closest('.pond-controls, button'))
+  function toScreen(event: MouseEvent<HTMLElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return {
+      x: 2 * (event.clientX - rect.left) / rect.width - 1,
+      y: 1 - 2 * (event.clientY - rect.top) / rect.height,
+    }
+  }
+
+  // A mouse feeds on the way down and keeps pouring while it is held. A
+  // finger may be about to scroll, so touch waits for the finished tap.
+  function handleDown(event: PointerEvent<HTMLElement>) {
+    if (!interactive || event.pointerType === 'touch' || event.button !== 0 || overControls(event)) return
+    pour.current = { x: event.clientX, y: event.clientY }
+    feed(toScreen(event))
+  }
+  function handleMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType === 'touch') return
+    const at = toScreen(event)
+    hand.current.x = at.x
+    hand.current.y = at.y
+    hand.current.over = !overControls(event)
+    const last = pour.current
+    if (!last || !(event.buttons & 1)) { pour.current = null; return }
+    if (Math.hypot(event.clientX - last.x, event.clientY - last.y) < 34) return
+    pour.current = { x: event.clientX, y: event.clientY }
+    feed({ ...at, grains: 1 })
+  }
+  function handleClick(event: MouseEvent<HTMLElement>) {
+    if (!interactive || overControls(event)) return
+    if ((event.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') feed(toScreen(event))
   }
   const handleImpact = useCallback(() => soundRef.current?.drop(), [])
+  const handleMeal = useCallback((fish: number, left: number) => cueRef.current?.ate(fish, left), [])
   const handleReady = useCallback((liveWater: boolean) => setRenderer(liveWater ? 'water' : 'school'), [])
 
   // Mount during idle time so geometry, shaders and the first underwater
@@ -169,8 +208,9 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
       header?.toggleAttribute('data-underwater', water >= 0.999)
       el.style.setProperty('--pond-nav-opacity', navOpacity)
       soundRef.current?.setPresence(water)
-      if (!coverage) feedQueue.current.length = 0
+      if (!coverage) { feedQueue.current.length = 0; hand.current.over = false }
       setActive(coverage > 0)
+      if (water >= 0.999) setArrived(true)
     }, { threshold: Array.from({ length: 101 }, (_, i) => i / 100) })
     visible.observe(el)
     return () => {
@@ -184,33 +224,27 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   useEffect(() => () => window.clearTimeout(timerRef.current), [])
 
   return (
-    <section id="koi-section" ref={sectionRef} data-theme={dark ? 'dark' : 'light'} onClick={handleFeed}
-      className={`koi-section${ready && interactive ? ' is-ready' : ''}`} aria-label="Feed my pet — an interactive koi pond">
-      {(!interactive || renderer !== 'water') && <div ref={backdrop} className="pond-night" aria-hidden="true" />}
+    <>
+    <section id="koi-section" ref={sectionRef} data-theme="dark"
+      onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={() => { pour.current = null }}
+      onPointerLeave={() => { hand.current.over = false; pour.current = null }} onClick={handleClick}
+      className={`koi-section${ready && interactive ? ' is-ready' : ''}`} aria-labelledby="koi-title">
+      {(!interactive || renderer !== 'water') && <div ref={backdrop} className="pond-night" style={{ opacity: Number(pageDark) }} aria-hidden="true" />}
       {mounted && interactive && (
         <PondErrorBoundary onFailure={() => setFailed(true)}>
           <Suspense fallback={null}>
-            <PondCanvas epoch={waveStart} active={active || !ready} cfg={cfg} reduced={reduced} night={night}
-              feedQueue={feedQueue} onImpact={handleImpact} onReady={handleReady} />
+            <PondCanvas epoch={waveStart} active={active || !ready} cfg={cfg} reduced={reduced} light={light}
+              feedQueue={feedQueue} hand={hand} tag={tagRef} onImpact={handleImpact} onMeal={handleMeal} onReady={handleReady} />
           </Suspense>
         </PondErrorBoundary>
       )}
+      <div ref={tagRef} className="koi-tag" aria-hidden="true"><b /><span /></div>
 
       <div className="pond-sound-rail">
         <div className="pond-controls" role="group" aria-label="Pond settings">
-          <div className="pond-time">
-            <button type="button" className="pond-clock" onClick={togglePlay} aria-label={cycleLabel} title={cycleLabel}>
-              <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                <circle cx="18" cy="18" r="15" stroke="currentColor" strokeOpacity=".2" strokeWidth="2" />
-                <circle ref={ring} cx="18" cy="18" r="15" pathLength="1" transform="rotate(-90 18 18)"
-                  stroke="var(--seal)" strokeWidth="2" strokeDasharray="1" strokeDashoffset="1" strokeLinecap="round" />
-                {playing
-                  ? <path d="M15.5 13.5v9m5-9v9" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-                  : <path d="M15 12.5 23.5 18 15 23.5Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" />}
-              </svg>
-            </button>
-            <ThemeSwitch isDark={selectedDark} label={`Switch pond to ${selectedDark ? 'day' : 'night'} and pause cycle`}
-              toggle={toggleTheme} />
+          <PondDial dial={dial} hour={hour} playing={playing} dark={dark} arrived={arrived} togglePlay={togglePlay} hold={hold} />
+          <div className="pond-switch">
+            <ThemeSwitch isDark={dark} label={`Bring the pond to ${dark ? 'noon' : 'midnight'}`} toggle={toggleTheme} />
           </div>
           <ShoreSound epoch={waveStart} pondRef={soundRef} />
         </div>
@@ -218,22 +252,26 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
 
       <div className="scene-overlay">
         <div className="scene-titleblock">
-          <span className="scene-eyebrow">鯉 — Take some rest!! </span>
-          <h2 className="scene-title">
-            Feed my <em>pets</em>, koi!
+          <h2 id="koi-title" className="section-title section-title--marked">
+            <span className="section-mark" aria-hidden="true">鯉</span>Feed my koi
           </h2>
-          <p className="scene-cue">
-            <span className="scene-cue-dot" />
-            {interactive ? 'click to drop food into the water' : 'a quiet pond'}
-          </p>
+          {interactive ? <PondCue ref={cueRef} /> : <p className="pond-cue">A quiet pond. Take a break.</p>}
+          {interactive && (
+            <button type="button" className="pond-feed" onClick={() => feed({ x: 0.5 * Math.random() - 0.1, y: -0.3 * Math.random() })}>
+              Drop some food
+            </button>
+          )}
         </div>
       </div>
 
       {pinEnabled && (
         <div className="koi-scrollcue" aria-hidden="true">
-          scroll to continue <span className="koi-scrollcue-arrow">↓</span>
+          Keep scrolling <span className="koi-scrollcue-arrow">↓</span>
         </div>
       )}
     </section>
+    {/* Outside the section: the scroll pin would carry a fixed child with it. */}
+    {interactive && <InkCursor within="koi-section" className="feed-cursor" glide={1} />}
+    </>
   )
 }
