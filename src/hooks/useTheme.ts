@@ -13,6 +13,6 @@ export function useTheme() {
     preference,
     isDark,
     label: themeLabel(preference),
-    toggle: () => storeTheme(cycleTheme(preference)),
+    toggle: (from?: { x: number; y: number }) => storeTheme(cycleTheme(preference), from),
   }
 }

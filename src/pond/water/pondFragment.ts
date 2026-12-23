@@ -16,7 +16,7 @@ export const pondFragment = /* glsl */ `
   uniform vec2 waterExtent, bedTexel;
   uniform vec3 eye, sunDirection;
   uniform vec3 sun, sky, zenith, glow, shallow, deep, foam;
-  uniform float mirror, mist, night;
+  uniform float mirror, mist, night, reach;
   uniform vec4 fireflies[${FIREFLIES}]; // position, height above the water, brightness
 
   vec3 toLinear (vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
@@ -50,12 +50,28 @@ export const pondFragment = /* glsl */ `
     return mix(1.0, 1.5*(1.0-exp(-1.1*light)), strength);
   }
 
+  // How much of the sun gets past the trees at this point. As it sinks their
+  // shadows draw out away from it, first the crowns and then the trunks, until
+  // only slivers of light are left. High sun: one everywhere.
+  float throughTrees(vec2 point) {
+    if (reach >= 1.0) return 1.0;
+    vec2 toSun = normalize(sunDirection.xy), p = point - vec2(0.5*aspectRatio, 0.5);
+    float along = dot(p, toSun), across = dot(p, vec2(-toSun.y, toSun.x)), low = 1.0 - reach;
+    across += 0.004*sin(waveTime*0.6 + 5.0*along); // a little wind
+    float draw = mix(2.6, 0.8, low);
+    vec2 g = vec2(along*draw, across*3.4) + 11.0;
+    float trees = 0.52*foamNoise(g) + 0.30*foamNoise(g*2.3 + 4.0) + 0.18*foamNoise(g*vec2(3.9,5.6));
+    trees = mix(trees, foamNoise(vec2(along*0.5, across*8.5) + 23.0), 0.38*low);
+    float cover = trees + 0.16*along;
+    return smoothstep(-0.075, 0.075, mix(0.17, 0.92, reach) - cover);
+  }
+
   // Water drinks the red out of the light first and gives back its own colour.
   vec3 throughWater(vec3 colour, float path, float veil) {
     return mix(colour * exp(-vec3(0.78,0.15,0.13)*path), mix(shallow, deep, smoothstep(0.0,1.5,path)), veil);
   }
 
-  vec3 submergedBed(vec2 point, vec2 asp, float z, float viewCosine, float shade, float lee, StoneHit hit) {
+  vec3 submergedBed(vec2 point, vec2 asp, float z, float viewCosine, float shade, float lee, float gap, StoneHit hit) {
     vec2 uv = bedCoord(point, aspectRatio);
     float column = z / floorDepth;
     float channel = clamp((column - shelfLevel) / channelRelief, 0.0, 1.0);
@@ -77,7 +93,9 @@ export const pondFragment = /* glsl */ `
     float clear = smoothstep(-0.9, 0.9, sin(9.0*uv.y - 3.0*uv.x) + 0.55*sin(14.0*uv.x + 3.0*uv.y));
     float light = dapple(focusedSun(point, mix(0.4, 2.2, channel)),
       0.62 * mix(0.40,1.0,clear) * (1.0-0.88*channel) * (1.0-lee));
-    vec3 lit = ground * (sun * facing * light * (1.0-shade) * hit.shadeOnBed
+    // A low sun comes in at a slant and has more water to cross.
+    gap *= exp(-1.1*(1.0-reach)*max(0.0, column-1.18));
+    vec3 lit = ground * (sun * gap * facing * light * (1.0-shade) * hit.shadeOnBed
                        + sky * open * mix(0.6,1.0,hit.shadeOnBed) * (1.0-0.45*shade));
     float path = max(0.0, column - 1.18) * (0.5 + 0.5/viewCosine);
     return throughWater(lit, path, 1.0 - exp(-0.62*path));
@@ -135,7 +153,13 @@ export const pondFragment = /* glsl */ `
         + texture2D(koi,shadowUV+vec2(spread.x,-spread.y)).a + texture2D(koi,shadowUV-vec2(spread.x,-spread.y)).a);
       shade *= 0.62;
     }
-    vec3 col = submergedBed(Q, asp, bedDepth, -T.z, shade, lee, hit) * (1.0 - 0.30*lee*(1.0-night));
+    // Light on the bed came in where its ray crossed the surface, and the
+    // ripples there shake the edge of every shadow.
+    float sunOnBed = sunny > 0.0 ? throughTrees(Q + raySlope*bedDepth + 0.05*n.xy) : 1.0;
+    float sunHere = sunny > 0.0 ? throughTrees(P.xy) : 1.0;
+    vec3 direct = sun * sunHere;
+    float shaded = (1.0-sunHere) * min(1.0, 1.4*sunny);
+    vec3 col = submergedBed(Q, asp, bedDepth, -T.z, shade, lee, sunOnBed, hit) * (1.0 - 0.30*lee*(1.0-night));
 
     // Recover the actual height of the nearest scale or grain. Only the
     // submerged part is refracted. A narrow, rippling edge wets the snout.
@@ -156,8 +180,8 @@ export const pondFragment = /* glsl */ `
       float light = dapple(focusedSun(P.xy - raySlope*0.55*bedDepth, 1.0), 0.34);
       swum *= mix(1.0, 1.08*light, min(1.0, sunny));
       // They take on the hour's colour too, warmest at sunset.
-      vec3 hue = 0.62*sun + 1.3*sky;
-      swum *= mix(vec3(1.0), hue/max(hue.r,max(hue.g,hue.b)), 0.62*(1.0-night));
+      vec3 hue = 0.62*direct + 1.3*sky;
+      swum *= mix(vec3(1.0), hue/max(hue.r,max(hue.g,hue.b)), 0.62*(1.0-night)) * (1.0-0.42*shaded);
       swum = throughWater(swum, 0.22*sunk, 1.0-exp(-0.10*sunk)) * (1.0-0.45*lee);
       col = mix(col, swum, 0.98*fish.a);
     }
@@ -178,20 +202,20 @@ export const pondFragment = /* glsl */ `
       float turn = pow(max(0.0, sin(waveTime*(1.1+2.4*seat.x) + 40.0*seat.y)), 22.0);
       float tilt = smoothstep(-0.02,0.10,dot(n.xy, normalize(sunDirection.xy)));
       float spark = exp(-36.0*dot(off,off)) * turn * tilt * step(0.45,seat.y);
-      col += sun * spark * low*(1.0-lee) * 3.4*exp(-3.2*dot(fromGlitter,fromGlitter)) * (1.0-0.7*fish.a);
+      col += direct * spark * low*(1.0-lee) * 3.4*exp(-3.2*dot(fromGlitter,fromGlitter)) * (1.0-0.7*fish.a);
     }
 
     // A lip of reflected sky follows each lifted patch of water. Its
     // brightness depends on the local slope, so the wake breaks into glints.
     float lip = smoothstep(0.014, 0.11, surfaceSample.z) * smoothstep(0.005,0.10,length(n.xy));
-    col += lip * (0.34*sky + 0.10*sun + 0.05*glow*night);
+    col += lip * (0.34*sky + 0.10*direct + 0.05*glow*night);
 
     // Foam thins out over a back that parts it, so no koi is lost in a wave.
     Swell wave = incomingSwell(P.xy, aspectRatio, waveTime);
     float froth = crestFoam(wave, waveTime, depthAt(bedCoord(P.xy,aspectRatio)));
     froth = smoothstep(0.06,0.80,froth);
     froth *= (1.0-0.95*lee) * (1.0 - 0.80*fish.a*smoothstep(1.1,0.1,sunk));
-    col = mix(col, foam, froth*0.80);
+    col = mix(col, foam * mix(vec3(1.0), vec3(0.42,0.52,0.62), shaded), froth*0.80);
 
     if (night > 0.6) {
       // Fireflies: a spark in the air, a second one broken up by the ripples
@@ -221,8 +245,8 @@ export const pondFragment = /* glsl */ `
         koiAt(vUv+vec2(apart.x,0.0)) - koiAt(vUv-vec2(apart.x,0.0)),
         koiAt(vUv+vec2(0.0,apart.y)) - koiAt(vUv-vec2(0.0,apart.y))));
       float shine = pow(max(0.0, dot(crown, normalize(vec3(sunDirection.x*0.5,0.94,0.28)))), 60.0);
-      vec3 wet = 0.42*sky + 0.22*sun;
-      col = mix(col, skin + 0.8*shine*wet, exposed * fish.a);
+      vec3 wet = 0.42*sky + 0.22*direct;
+      col = mix(col, skin*(1.0-0.42*shaded) + 0.8*shine*wet, exposed * fish.a);
       // The film catches the light only where a ripple leans into it.
       float edge = 1.0 - smoothstep(0.0,0.014,abs(height));
       col += edge * fish.a * wet * (0.06 + 1.5*max(0.0, dot(n.xy, vec2(0.8,0.6))));
@@ -239,7 +263,8 @@ export const pondFragment = /* glsl */ `
         air = turned*air*2.05 + vec2(0.031*waveTime, 7.3);
         weight *= 0.52;
       }
-      col = mix(col, 0.86*glow + 0.22*zenith, mist * 0.66*smoothstep(0.34,0.80,bank) * (1.0-0.88*lee));
+      // Sunbeams between the trees show up in it.
+      col = mix(col, 0.86*glow + 0.22*zenith + 0.55*(1.0-reach)*direct, mist * 0.66*smoothstep(0.34,0.80,bank) * (1.0-0.88*lee));
     }
 
     // Roll off the brightest light, and break up banding in the dark water.

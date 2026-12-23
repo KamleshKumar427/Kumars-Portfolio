@@ -17,6 +17,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
   type MouseEvent,
@@ -33,9 +34,13 @@ import { InkCursor } from '../hero/InkCursor'
 import { useIsDark } from '../hooks/useIsDark'
 import { PondDial } from './PondDial'
 import { PondCue, type PondCueHandle } from './PondCue'
+import { koiVarieties } from './varieties'
 import type { Hand, Tap } from './PondScene'
 
 const PondCanvas = lazy(() => import('./PondCanvas'))
+
+/** How long the koi show their names when the visitor first arrives. */
+const meetingMs = 4600
 
 /** If the 3D scene throws, show the static pond
  *  instead of white-screening the whole page. */
@@ -74,6 +79,7 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   const [failed, setFailed] = useState(false)
   const [active, setActive] = useState(false)
   const [arrived, setArrived] = useState(false)
+  const [met, setMet] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [renderer, setRenderer] = useState<'water' | 'school' | null>(null)
   const ready = renderer !== null
@@ -81,14 +87,17 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   const feedQueue = useRef<Tap[]>([])
   const hand = useRef<Hand>({ x: 0, y: 0, over: false })
   const pour = useRef<{ x: number; y: number } | null>(null)
-  const tagRef = useRef<HTMLDivElement>(null)
+  const tagsRef = useRef<HTMLDivElement>(null)
   const cueRef = useRef<PondCueHandle>(null)
   const timerRef = useRef<number | undefined>(undefined)
 
   const interactive = tier !== 'none' && !failed
   const pinEnabled = interactive && !reduced
+  // First the names, then how to feed them, then the dial. One thing at a time.
+  const meeting = interactive && !met
+  const settled = arrived && !meeting
   const { dial, light, hour, backdrop, playing, dark, hold, togglePlay, toggleTheme } =
-    usePondCycle(active && (ready || !interactive), arrived, pageDark, reduced)
+    usePondCycle(active && (ready || !interactive), settled, pageDark, reduced)
 
   const onEnterRef = useRef<() => void>(() => {})
   const release = usePondPin(sectionRef, {
@@ -99,6 +108,13 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   const fadeAndRelease = useCallback(() => {
     release()
   }, [release])
+
+  // Leaving early starts the introduction over on the next visit.
+  useEffect(() => {
+    if (!arrived || !ready || !active || met) return
+    const id = window.setTimeout(() => setMet(true), meetingMs)
+    return () => window.clearTimeout(id)
+  }, [arrived, ready, active, met])
 
   // The pin's onEnter: arm the auto-release after 6s if the visitor hasn't fed.
   useEffect(() => {
@@ -117,6 +133,7 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
     if (feedQueue.current.length >= cfg.limits.maxFoodPoints) feedQueue.current.shift()
     feedQueue.current.push(tap)
     cueRef.current?.dropped()
+    setMet(true)
     if (fedRef.current) return
     fedRef.current = true
     window.clearTimeout(timerRef.current)
@@ -234,15 +251,21 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
         <PondErrorBoundary onFailure={() => setFailed(true)}>
           <Suspense fallback={null}>
             <PondCanvas epoch={waveStart} active={active || !ready} cfg={cfg} reduced={reduced} light={light}
-              feedQueue={feedQueue} hand={hand} tag={tagRef} onImpact={handleImpact} onMeal={handleMeal} onReady={handleReady} />
+              feedQueue={feedQueue} hand={hand} tags={tagsRef} meeting={meeting && arrived && ready} onImpact={handleImpact} onMeal={handleMeal} onReady={handleReady} />
           </Suspense>
         </PondErrorBoundary>
       )}
-      <div ref={tagRef} className="koi-tag" aria-hidden="true"><b /><span /></div>
+      {interactive && (
+        <div ref={tagsRef} className="koi-tags" data-meeting={meeting || undefined} aria-hidden="true">
+          {koiVarieties.slice(0, cfg.fishCount).map(({ kanji, name }, i) => (
+            <div key={name} className="koi-tag" style={{ '--turn-in': `${i * 90}ms` } as CSSProperties}><b>{kanji}</b><span>{name}</span></div>
+          ))}
+        </div>
+      )}
 
       <div className="pond-sound-rail">
         <div className="pond-controls" role="group" aria-label="Pond settings">
-          <PondDial dial={dial} hour={hour} playing={playing} dark={dark} arrived={arrived} togglePlay={togglePlay} hold={hold} />
+          <PondDial dial={dial} hour={hour} playing={playing} dark={dark} arrived={settled} togglePlay={togglePlay} hold={hold} />
           <div className="pond-switch">
             <ThemeSwitch isDark={dark} label={`Bring the pond to ${dark ? 'noon' : 'midnight'}`} toggle={toggleTheme} />
           </div>
@@ -253,9 +276,10 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
       <div className="scene-overlay">
         <div className="scene-titleblock">
           <h2 id="koi-title" className="section-title section-title--marked">
-            <span className="section-mark" aria-hidden="true">鯉</span>Feed my koi
+            <span className="section-mark" aria-hidden="true">鯉</span>
+            <span key={String(meeting)} className="pond-title">{meeting ? 'Meet' : 'Feed'} my koi</span>
           </h2>
-          {interactive ? <PondCue ref={cueRef} /> : <p className="pond-cue">A quiet pond. Take a break.</p>}
+          {interactive ? <PondCue ref={cueRef} meeting={meeting} /> : <p className="pond-cue">A quiet pond. Take a break.</p>}
           {interactive && (
             <button type="button" className="pond-feed" onClick={() => feed({ x: 0.5 * Math.random() - 0.1, y: -0.3 * Math.random() })}>
               Drop some food

@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ScrollTrigger } from '@/lib/gsap'
 
-/** Reset scroll to the top on route change, and refresh ScrollTrigger for the
- *  new page's layout. Renders nothing. */
+/** Start each page at the top, or at the section its address names
+ *  (kamleshkumar.eu/#experience). Renders nothing. */
 export function ScrollToTop() {
   const { pathname } = useLocation()
 
@@ -11,6 +11,11 @@ export function ScrollToTop() {
     window.scrollTo(0, 0)
     if (window.__lenis) window.__lenis.scrollTo(0, { immediate: true })
     ScrollTrigger.refresh()
+    const section = document.getElementById(window.location.hash.slice(1))
+    if (!section) return
+    // A frame later, once the pinned pond has taken its full height.
+    const frame = requestAnimationFrame(() => section.scrollIntoView({ behavior: 'instant' }))
+    return () => cancelAnimationFrame(frame)
   }, [pathname])
 
   return null

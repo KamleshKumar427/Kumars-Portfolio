@@ -19,6 +19,7 @@ import { closedLips, createSchool, openLips } from './visuals'
 import { koiVarieties } from './varieties'
 import { biteOpening, createPellet, drift, scatter, stepBite } from './feeding'
 import { createFeedGrain } from './feedGrain'
+import { float, pointedAt, type Body, type Box } from './names'
 
 /** Screen positions run from -1 to 1. A tap drops a handful, a drag a grain at a time. */
 export type Tap = { x: number; y: number; grains?: number }
@@ -31,7 +32,10 @@ type Props = {
   light: RefObject<PondLight>
   feedQueue: RefObject<Tap[]>
   hand: RefObject<Hand>
-  tag: RefObject<HTMLElement | null>
+  /** One name per koi, in the same order. */
+  tags: RefObject<HTMLElement | null>
+  /** The first few seconds, when every koi shows its name. */
+  meeting: boolean
   onImpact: () => void
   onMeal: (fish: number, left: number) => void
   onReady: (liveWater: boolean) => void
@@ -54,6 +58,9 @@ const tapPosition = new THREE.Vector2()
 const feedRay = new THREE.Raycaster()
 const handPoint = new THREE.Vector3()
 const lastHand = new THREE.Vector3()
+const bodyPoint = new THREE.Vector3()
+/** Seconds a name stays after the pointer has left its koi. */
+const linger = 0.6
 const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02)
 
 function framedConfig(cfg: KoiConfig, viewport: { width: number; height: number }) {
@@ -64,7 +71,7 @@ function framedConfig(cfg: KoiConfig, viewport: { width: number; height: number 
   }
 }
 
-export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand, tag, onImpact, onMeal, onReady }: Props) {
+export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand, tags, meeting, onImpact, onMeal, onReady }: Props) {
   const ambient = useRef<THREE.AmbientLight>(null)
   const key = useRef<THREE.DirectionalLight>(null)
   const fill = useRef<THREE.DirectionalLight>(null)
@@ -96,7 +103,10 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
   const pellets = useMemo(() => Array.from({ length: cfg.limits.maxPellets }, createPellet), [cfg])
   const nextGrain = useRef(0)
   const lure = useRef<Lure>({ x: 0, z: 0, pull: 0 })
-  const named = useRef(-1)
+  const named = useRef({ koi: -1, left: 0 })
+  const bodies = useMemo<Body[]>(() => boids.map(() => ({ noseX: 0, noseY: 0, tailX: 0, tailY: 0, half: 0 })), [boids])
+  const labels = useMemo(() => boids.map(() => ({ x: 0, y: 0, width: 0, height: 0, atX: 0, atY: 0, follow: 1, shown: false })), [boids])
+  const walls = useRef<{ boxes: Box[]; width: number }>({ boxes: [], width: 0 })
   const text = useRef<Shade>({ x: 0, z: 0, width: 1, depth: 1 })
 
   // Park the newly allocated pellets below the bed until the first feed.
@@ -193,7 +203,6 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
     // The line wraps on a phone, and its koi are larger for the space.
     if (under(middle, aspect < 0.8 ? 0.57 : 0.63)) text.current.depth = Math.abs(impactPoint.z - text.current.z)
     stepBoids(boids, pellets, dt * lerp(1, 0.82, n), swimArea, reduced, lure.current, text.current)
-    let closest = -1, reach = 0.62, runnerUp = 9
     const fish = fishRef.current
     if (fish) {
       for (let i = 0; i < boids.length; i++) {
@@ -222,9 +231,15 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
         // Use the same transform as the lip mesh, including pitch and roll.
         lips.lerpVectors(closedLips, openLips, gape).applyMatrix4(dummy.matrix)
         if (stepBite(b, lips, dummy.matrix, dt, cfg)) onMeal(i, pellets.filter(p => p.active).length)
-        const away = Math.hypot(b.pos.x - handPoint.x, b.pos.z - handPoint.z) / size
-        if (over && away < reach) { closest = i; runnerUp = reach; reach = away }
-        else runnerUp = Math.min(runnerUp, away)
+        // The body as the visitor sees it, for pointing at it by name.
+        const body = bodies[i]
+        bodyPoint.set(0, 0, 0.56).applyMatrix4(dummy.matrix).project(state.camera)
+        body.noseX = (1 + bodyPoint.x) / 2 * state.size.width
+        body.noseY = (1 - bodyPoint.y) / 2 * state.size.height
+        bodyPoint.set(0, 0, -0.8).applyMatrix4(dummy.matrix).project(state.camera)
+        body.tailX = (1 + bodyPoint.x) / 2 * state.size.width
+        body.tailY = (1 - bodyPoint.y) / 2 * state.size.height
+        body.half = 0.13 * Math.hypot(body.noseX - body.tailX, body.noseY - body.tailY)
         if (surfaceRef.current) {
           const emerged = lips.y > 0.02
           if (b.emerged !== emerged) {
@@ -247,25 +262,51 @@ export function PondScene({ cfg, epoch, reduced = false, light, feedQueue, hand,
       fish.instanceMatrix.needsUpdate = true
     }
 
-    // Name the koi under the pointer. The label rides beside its shoulder.
-    // It waits while that koi eats, or in a crowd where nobody could tell which one it means.
-    const label = tag.current
-    if (runnerUp - reach < 0.18 || boids[closest]?.target) closest = -1
-    if (label) {
-      if (closest !== named.current) {
-        named.current = closest
-        label.toggleAttribute('data-shown', closest >= 0)
-        if (closest >= 0) {
-          const { kanji, name } = koiVarieties[closest % koiVarieties.length]
-          label.children[0].textContent = kanji
-          label.children[1].textContent = name
+    // Name the koi under the pointer, or all of them when the visitor first arrives.
+    const who = over ? pointedAt(bodies, (1 + handX) / 2 * state.size.width, (1 - handY) / 2 * state.size.height, named.current.koi) : -1
+    if (who >= 0) named.current = { koi: who, left: linger }
+    else if ((named.current.left -= dt) <= 0) named.current.koi = -1
+    const holder = tags.current
+    if (holder && (meeting || named.current.koi >= 0 || labels.some(l => l.shown))) {
+      if (walls.current.width !== state.size.width) {
+        const pond = holder.getBoundingClientRect()
+        walls.current = {
+          width: state.size.width,
+          boxes: [...holder.parentElement!.querySelectorAll('.scene-titleblock > :not(button), .pond-controls')].map(el => {
+            const { left, top, width, height } = el.getBoundingClientRect()
+            return { x: left - pond.left, y: top - pond.top, width, height }
+          }),
         }
+        labels.forEach((label, i) => {
+          const el = holder.children[i] as HTMLElement
+          label.width = el.offsetWidth
+          label.height = el.offsetHeight
+        })
       }
-      if (closest >= 0) {
-        const b = boids[closest]
-        tailPoint.set(b.pos.x, -b.depth, b.pos.z).project(state.camera)
-        label.style.transform = `translate(${((1 + tailPoint.x) / 2 * state.size.width).toFixed(1)}px, ${((1 - tailPoint.y) / 2 * state.size.height).toFixed(1)}px)`
-      }
+      labels.forEach((label, i) => {
+        const { noseX, noseY, tailX, tailY } = bodies[i]
+        label.atX = lerp(noseX, tailX, 0.4)
+        label.atY = lerp(noseY, tailY, 0.4)
+        const show = meeting || i === named.current.koi
+        // A new name starts in place. After that it trails its koi a little.
+        label.follow = show && !label.shown ? 1 : 1 - Math.exp(-9 * dt)
+        if (show !== label.shown) holder.children[i].toggleAttribute('data-shown', show)
+        label.shown = show
+      })
+      const up = labels.filter(l => l.shown)
+      float(up, walls.current.boxes, state.size.width, state.size.height)
+      labels.forEach((label, i) => {
+        if (!label.shown) return
+        // A line from the koi to the nearest edge of its name.
+        const fromX = label.atX - label.x, fromY = label.atY - label.y
+        const toX = THREE.MathUtils.clamp(fromX, 14, label.width - 14) - fromX
+        const toY = THREE.MathUtils.clamp(fromY, 0, label.height) - fromY
+        const style = (holder.children[i] as HTMLElement).style
+        style.translate = `${label.x.toFixed(1)}px ${label.y.toFixed(1)}px`
+        style.setProperty('--from', `${fromX.toFixed(1)}px ${fromY.toFixed(1)}px`)
+        style.setProperty('--line', `${Math.hypot(toX, toY).toFixed(1)}px`)
+        style.setProperty('--lean', `${Math.atan2(toY, toX).toFixed(3)}rad`)
+      })
     }
 
     const pm = pelletRef.current

@@ -85,7 +85,7 @@ function LabCardMedia({ project }: { project: Project }) {
             className={`lab-card-photo${image.fit === 'contain' ? ' lab-card-photo--contain' : ''}`}
             src={image.src}
             alt={`${image.alt} (${i + 1} of ${images.length})`}
-            loading={i === 0 ? 'eager' : 'lazy'}
+            loading="lazy"
           />
         ))}
       </div>
@@ -111,7 +111,10 @@ function FeaturedCard({ project }: { project: Project }) {
           {project.category === 'AI' ? 'Machine learning' : 'Systems'}
         </span>
       </div>
-      <h3 className="lab-card-title">{project.title}</h3>
+      <div className="lab-card-row">
+        <h3 className="lab-card-title">{project.title}</h3>
+        {project.github ? <span className="lab-card-arrow">↗</span> : null}
+      </div>
       <p className="lab-card-desc">{project.description}</p>
       <ul className="tags">
         {project.tech.map((t) => (
@@ -172,17 +175,11 @@ function WritingCard({
       className="writing-card"
       aria-label={`View “${writing.title}” full screen`}
       onClick={() =>
-        onOpen({ src: writing.pdf, alt: writing.title, caption: writing.meta, aspect: writing.aspect })
+        onOpen({ src: writing.pdf, alt: writing.title, caption: writing.meta, aspect: writing.aspect, poster: writing.poster })
       }
     >
       <span className="writing-card-preview">
-        <iframe
-          className="writing-card-pdf"
-          src={`${writing.pdf}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
-          title={writing.title}
-          loading="lazy"
-          tabIndex={-1}
-        />
+        <img className="writing-card-page" src={writing.poster} alt="" loading="lazy" />
         <span className="writing-card-cue" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
             <path
@@ -206,10 +203,10 @@ function WritingCard({
 }
 
 /** Tab order: Software leads. */
-const TABS: { id: LabTab; label: string }[] = [
-  { id: 'GENERAL', label: 'Software · ソフト' },
-  { id: 'AI', label: 'AI/LLM · 機械' },
-  { id: 'WRITING', label: 'Writing · 論文' },
+const TABS: { id: LabTab; label: string; kanji: string }[] = [
+  { id: 'GENERAL', label: 'Software', kanji: 'ソフト' },
+  { id: 'AI', label: 'AI/LLM', kanji: '機械' },
+  { id: 'WRITING', label: 'Writing', kanji: '論文' },
 ]
 /** How long each tab stays before the next one comes in. */
 const DWELL_MS = 5000
@@ -292,15 +289,13 @@ export function LabSection() {
         <Reveal>
           <div className="section-head">
             <div>
-              <div className="section-kicker">研 — Projects</div>
-              <h2 className="section-title">Personal projects</h2>
+              <h2 className="section-title section-title--marked">
+                <span className="section-mark" aria-hidden="true">
+                  研
+                </span>
+                Projects
+              </h2>
             </div>
-            <ul className="section-lead lab-domains" aria-label="Domains">
-              <li>Software engineering</li>
-              <li>LLM fine-tuning</li>
-              <li>AI agents</li>
-              <li>AI/ML model pipelines &amp; evaluation</li>
-            </ul>
           </div>
         </Reveal>
 
@@ -311,13 +306,23 @@ export function LabSection() {
                 key={t.id}
                 type="button"
                 role="tab"
+                id={`lab-tab-${t.id}`}
+                aria-controls="lab-panel"
                 aria-selected={tab === t.id}
+                tabIndex={tab === t.id ? 0 : -1}
                 className={`lab-toggle-btn ${tab === t.id ? 'is-active' : ''}`}
                 onClick={() => {
                   setTab(t.id)
                   auto.stop()
                 }}
-                onKeyDown={() => auto.stop()}
+                onKeyDown={(e) => {
+                  auto.stop()
+                  const step = { ArrowRight: 1, ArrowLeft: TABS.length - 1 }[e.key]
+                  if (!step) return
+                  const { id } = TABS[(TABS.indexOf(t) + step) % TABS.length]
+                  setTab(id)
+                  document.getElementById(`lab-tab-${id}`)?.focus()
+                }}
                 onPointerEnter={(e) => {
                   if (e.pointerType !== 'mouse') return
                   window.clearTimeout(hoverTimer.current)
@@ -326,6 +331,7 @@ export function LabSection() {
                 onPointerLeave={() => window.clearTimeout(hoverTimer.current)}
               >
                 {t.label}
+                <span className="lab-toggle-kanji"> · {t.kanji}</span>
                 {tab === t.id && auto.enabled ? (
                   <span
                     key={t.id}
@@ -343,7 +349,14 @@ export function LabSection() {
           </div>
         </Reveal>
 
-        <div ref={panelRef} style={panelMin ? { minHeight: panelMin } : undefined} {...auto.hold}>
+        <div
+          ref={panelRef}
+          id="lab-panel"
+          role="tabpanel"
+          aria-labelledby={`lab-tab-${tab}`}
+          style={panelMin ? { minHeight: panelMin } : undefined}
+          {...auto.hold}
+        >
         {tab === 'WRITING' ? (
           <Reveal>
             <div key="writing" className="writing-grid lab-panel-in" style={{ marginTop: 'clamp(28px, 4vw, 44px)' }}>

@@ -50,6 +50,11 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       const target = id ? document.getElementById(id) : document.body
       if (!target) return
       e.preventDefault()
+      // The address names the section, so it can be shared, and the keyboard
+      // carries on from there instead of from the link.
+      history.replaceState(history.state, '', id === 'top' ? location.pathname : `#${id}`)
+      target.tabIndex = -1
+      target.focus({ preventScroll: true })
       if (window.__lenis) window.__lenis.scrollTo(target, { offset: -64 })
       else target.scrollIntoView({ behavior: 'smooth' })
     }

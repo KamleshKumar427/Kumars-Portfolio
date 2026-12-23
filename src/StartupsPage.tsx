@@ -12,6 +12,7 @@ import { clearInk, useActiveInk } from './hero/fluid/inkSelection'
 import { useIsDark } from './hooks/useIsDark'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { useSeo } from './hooks/useSeo'
+import { seo } from './data/seo'
 import { profile } from './data/profile'
 import { splitPoint, xstryv } from './data/experience'
 
@@ -117,19 +118,14 @@ const STARTUP_HERO_POINTS: { key: string; content: ReactNode }[] = [
     key: 'slush',
     content: (
       <>
-        Volunteer at <strong>Slush</strong> — Europe’s largest startup event
+        Volunteer at <strong>Slush</strong>, Helsinki’s startup event with 13,000 people
       </>
     ),
   },
 ]
 
 export function StartupsPage() {
-  useSeo({
-    title: 'Startups — Kamlesh Kumar · Founder-Minded Engineer',
-    description:
-      'The founder side of Kamlesh Kumar: sole engineer on XSTRYV, a live recruitment platform (3,000+ users and 250+ startups), alum of Helsinki’s Pathways pre-incubator, and Slush volunteer.',
-    canonical: 'https://kamleshkumar.eu/startups',
-  })
+  useSeo(seo.startups)
   const isDark = useIsDark()
   const reduced = useReducedMotion()
   const [activeId, setActiveId] = useActiveInk()
@@ -326,13 +322,13 @@ export function StartupsPage() {
                   <ImageSlot
                     src={STARTUP_MEDIA.pathwaysCertificate}
                     poster={STARTUP_MEDIA.pathwaysCertificateImage}
-                    alt="Pathways pre-incubator certificate of attendance"
+                    alt="Pathways pre-incubator certificate of completion"
                     label="Pathways certificate"
                     fit="contain"
                     className="startup-fig-img startup-fig-img--cert"
-                    onExpand={(m) => setLightbox({ ...m, caption: 'Certificate of attendance', aspect: 842 / 595 })}
+                    onExpand={(m) => setLightbox({ ...m, caption: 'Certificate of completion', aspect: 842 / 595 })}
                   />
-                  <figcaption>Certificate of attendance</figcaption>
+                  <figcaption>Certificate of completion</figcaption>
                 </figure>
               </Reveal>
             </div>
@@ -351,7 +347,7 @@ export function StartupsPage() {
 
             <div className="startup-slush-top">
               <Reveal className="startup-slush-text">
-                <h2 className="startup-h2">@SLUSH - Europe’s largest startup event</h2>
+                <h2 className="startup-h2">Slush, Helsinki’s startup event</h2>
                 <p className="startup-p">
                   I volunteered at <strong>Slush 2025</strong>, supporting Founder Days — helping
                   coordinate a gathering of <strong>1,500+ founders</strong> through on-site

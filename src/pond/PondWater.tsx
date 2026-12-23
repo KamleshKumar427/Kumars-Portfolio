@@ -47,7 +47,7 @@ export function PondWater({ epoch, light, surfaceRef }: Props) {
     sunDirection: { value: new THREE.Vector3(0, 0, 1) },
     // The light hands its own colours to the shader, so nothing is copied.
     ...Object.fromEntries((['sun', 'sky', 'zenith', 'glow', 'shallow', 'deep', 'foam'] as const).map(name => [name, { value: [0, 0, 0] }])),
-    mirror: { value: 0 }, mist: { value: 0 }, night: { value: 0 },
+    mirror: { value: 0 }, mist: { value: 0 }, night: { value: 0 }, reach: { value: 1 },
     fireflies: { value: Array.from({ length: FIREFLIES }, () => new THREE.Vector4()) },
   }) as Record<string, THREE.IUniform>, [fish])
   const clearColor = useMemo(() => new THREE.Color(), [])
@@ -82,7 +82,7 @@ export function PondWater({ epoch, light, surfaceRef }: Props) {
 
     const u = material.uniforms, now = light.current
     u.clipToWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
-    for (const name of ['sun', 'sky', 'zenith', 'glow', 'shallow', 'deep', 'foam', 'mirror', 'mist', 'night'] as const) u[name].value = now[name]
+    for (const name of ['sun', 'sky', 'zenith', 'glow', 'shallow', 'deep', 'foam', 'mirror', 'mist', 'night', 'reach'] as const) u[name].value = now[name]
     u.sunDirection.value.set(...now.slope, 1).normalize()
     water.render(gl, material, dt, u.floorDepth.value, u.sunDirection.value, now.night)
     if (now.night > 0.6) driftFireflies(u.fireflies.value, u.waveTime.value, width / height)

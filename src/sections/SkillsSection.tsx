@@ -3,7 +3,7 @@ import { Reveal } from '../components/ui/Reveal'
 import { skills } from '../data/skills'
 
 /**
- * Tools & Materials, as a band of its own. It used to sit inside Education
+ * Skills, as a band of its own. It used to sit inside Education
  * behind a hairline, which left it with no background of its own and broke
  * the page's plain / tinted alternation.
  */
@@ -14,8 +14,12 @@ export function SkillsSection() {
         <Reveal>
           <div className="section-head">
             <div>
-              <div className="section-kicker">器 — Skills</div>
-              <h2 className="section-title">Tools &amp; Materials</h2>
+              <h2 className="section-title section-title--marked">
+                <span className="section-mark" aria-hidden="true">
+                  器
+                </span>
+                Skills
+              </h2>
             </div>
           </div>
         </Reveal>
@@ -28,7 +32,7 @@ export function SkillsSection() {
                 <ul className="tags">
                   {group.items.map((item) => (
                     <li className="chip skill-chip" key={item}>
-                      <SkillIcon name={item} />
+                      <SkillIcon name={item.replace(/ \(.*\)$/, '')} />
                       {item}
                     </li>
                   ))}

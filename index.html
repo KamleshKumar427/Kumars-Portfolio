@@ -9,12 +9,12 @@
     <title>Kamlesh Kumar — AI Full-Stack Software Engineer · Helsinki</title>
     <meta
       name="description"
-      content="Kamlesh Kumar is an AI full-stack engineer in Helsinki, Finland — PCI DSS payment systems, a recruitment platform run as its only engineer, and open-source database internals. MSc Computer Science, University of Helsinki. Open to roles where ownership matters."
+      content="Kamlesh Kumar is an AI full-stack engineer in Helsinki, Finland — PCI DSS payment systems, a recruitment platform run as its only engineer, and open-source database tooling. MSc Computer Science, University of Helsinki. Open to roles where ownership matters."
     />
     <link rel="canonical" href="https://kamleshkumar.eu/" />
     <meta name="author" content="Kamlesh Kumar" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <meta name="theme-color" content="#f4faf2" />
+    <meta name="theme-color" content="#fbfcf9" />
 
     <!-- ═══ Open Graph (LinkedIn, Facebook, WhatsApp…) ═══ -->
     <meta property="og:type" content="website" />
@@ -52,7 +52,7 @@
             "url": "https://kamleshkumar.eu/",
             "image": "https://kamleshkumar.eu/images/og-card.png",
             "jobTitle": "AI Full-Stack Software Engineer",
-            "description": "Full-stack software engineer owning production systems end to end — payment gateways, startup platforms, and database internals.",
+            "description": "Full-stack software engineer owning production systems end to end — payment gateways, startup platforms, and database tooling.",
             "email": "mailto:kamlesh.kumar@helsinki.fi",
             "address": {
               "@type": "PostalAddress",
@@ -87,14 +87,13 @@
               "AWS",
               "Terraform",
               "Docker",
-              "Kubernetes",
               "CI/CD",
               "Machine Learning",
               "WebGL",
               "Three.js"
             ],
             "sameAs": [
-              "https://linkedin.com/in/kamlesh-kumar-389847224",
+              "https://www.linkedin.com/in/kamlesh-kumar-%E2%9C%AA-389847224/",
               "https://github.com/KamleshKumar427",
               "https://stackoverflow.com/users/15808441/kamlesh-kumar"
             ]
@@ -116,9 +115,12 @@
 
     <script>
       ;(function () {
-        var stored = localStorage.getItem('theme')
         // Default to light on first visit; only honour an explicit dark choice.
-        var theme = stored === 'dark' ? 'dark' : 'light'
+        // Reading storage throws where site data is blocked: stay light then.
+        var theme = 'light'
+        try {
+          if (localStorage.getItem('theme') === 'dark') theme = 'dark'
+        } catch (e) {}
         document.documentElement.setAttribute('data-theme', theme)
       })()
     </script>
@@ -131,10 +133,10 @@
       <p>
         Full-stack engineer in Helsinki, Finland. PCI DSS Level 1 payment gateway, a live
         recruitment platform run as its only engineer (3,000+ users and 250+ startups), and open-source database
-        internals. MSc Computer Science, University of Helsinki.
+        tooling. MSc Computer Science, University of Helsinki.
       </p>
       <p>
-        <a href="https://linkedin.com/in/kamlesh-kumar-389847224">LinkedIn</a> ·
+        <a href="https://www.linkedin.com/in/kamlesh-kumar-%E2%9C%AA-389847224/">LinkedIn</a> ·
         <a href="https://github.com/KamleshKumar427">GitHub</a> ·
         <a href="mailto:kamlesh.kumar@helsinki.fi">kamlesh.kumar@helsinki.fi</a>
       </p>

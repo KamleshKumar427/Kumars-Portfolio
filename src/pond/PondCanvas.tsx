@@ -17,7 +17,8 @@ type Props = {
   light: RefObject<PondLight>
   feedQueue: RefObject<Tap[]>
   hand: RefObject<Hand>
-  tag: RefObject<HTMLElement | null>
+  tags: RefObject<HTMLElement | null>
+  meeting: boolean
   onImpact: () => void
   onMeal: (fish: number, left: number) => void
   onReady: (liveWater: boolean) => void

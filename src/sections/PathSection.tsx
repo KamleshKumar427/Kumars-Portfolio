@@ -59,7 +59,8 @@ export function PathSection() {
                   {edu.note ? <p className="edu-note">{edu.note}</p> : null}
 
                   {edu.courses ? (
-                    <ul className="tags edu-courses">
+                    <ul className="tags edu-courses" aria-label="Courses">
+                      <li className="edu-courses-label" aria-hidden="true">Courses</li>
                       {edu.courses.map((course) => (
                         <li className="chip" key={course}>
                           {course}

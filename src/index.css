@@ -115,7 +115,7 @@
   --paper: #141519; /* sumi charcoal — cool-neutral */
   --paper-2: #1b1c20; /* alternating section */
   --paper-3: #0f1013; /* hero / recessed cards */
-  --card: #1d1e23; /* raised cards */
+  --card: #1c1d22; /* raised cards */
   --ink: #ecebe6; /* primary text */
   --ink2: #9b9ca3; /* secondary text */
   --line: rgba(235, 236, 240, 0.12);
@@ -167,7 +167,7 @@
     --paper: #141519;
     --paper-2: #1b1c20;
     --paper-3: #0f1013;
-    --card: #1d1e23;
+    --card: #1c1d22;
     --ink: #ecebe6;
     --ink2: #9b9ca3;
     --line: rgba(235, 236, 240, 0.12);
@@ -374,6 +374,83 @@ button {
 :focus-visible {
   outline: 2px solid var(--seal);
   outline-offset: 3px;
+}
+/* A section that took focus from a link: the reader is already looking at it. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+/* The first Tab on any page. */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--seal);
+  color: var(--seal-ink);
+  font-size: 14px;
+  transform: translateY(-64px);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+
+/* ── THEME CHANGE ── the new theme spreads from the switch as a soft wave, and
+   the words and pictures it passes turn to grains and back (ink/scatter.ts,
+   which shares the wave's 165vmax, 22vmax and 0.9s). Without View Transitions
+   the page changes at once and the grains still fly; with reduced motion the
+   colours simply change. */
+@property --drop {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+/* How much of a word shows: scatter.ts takes it to 0% while the word's grains
+   are out. Browsers can't animate the fill colour itself. */
+@property --ink-back {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* The fixed 200vmax keeps the wave's edge inside the gradient: once it passed
+   the end, a browser seeing this for the first time froze for a moment. */
+::view-transition-new(root) {
+  animation: theme-spread 0.9s linear both;
+  -webkit-mask-image: radial-gradient(circle 200vmax at var(--drop-x) var(--drop-y), #000 calc(var(--drop) - 22vmax), transparent var(--drop));
+  mask-image: radial-gradient(circle 200vmax at var(--drop-x) var(--drop-y), #000 calc(var(--drop) - 22vmax), transparent var(--drop));
+}
+@keyframes theme-spread {
+  from { --drop: 0px; }
+  to { --drop: 165vmax; }
+}
+.theme-grains {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.3s linear;
+  view-transition-name: theme-grains;
+}
+/* While the grains are out: the real words wait, invisible, in their places
+   until scatter.ts brings each back, and nothing else moves under them. */
+html.is-scattered * {
+  -webkit-text-fill-color: color-mix(in srgb, currentColor var(--ink-back), transparent);
+}
+html.is-scattered :not(.theme-switch-thumb, .theme-grains) {
+  transition: none !important;
+  animation-play-state: paused !important;
 }
 
 /* Lenis smooth scroll */
@@ -588,6 +665,29 @@ html.lenis body {
   color: var(--text);
   background: var(--surface-2);
 }
+/* Where you are on the page: a small vermilion dot under the word, the same dot
+   as the hero's status light. In the drawer it sits before the word. */
+.nav-link { position: relative; }
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease);
+}
+.nav-link[aria-current] { color: var(--text); }
+.nav-link[aria-current]::after { opacity: 1; transform: none; }
+@media (max-width: 1080px) {
+  .nav-link::after { left: -8px; bottom: calc(50% - 2px); margin: 0; }
+}
+
 /* Startups is the one link that leaves the page, so it's the one filled control
    in the bar — in the seal colour, which is already the site's accent.
    Doubled class on purpose: the mobile menu below re-declares `.nav-link` and
@@ -739,58 +839,7 @@ html.lenis body {
     backdrop-filter: blur(30px) saturate(180%);
   }
 
-  /* CV becomes a disclosure inside the drawer: a row like the others whose
-     options open directly beneath it. A floating popover pinned to the right
-     edge made no sense in a vertical list, and it stacked a second glass
-     surface on the drawer. */
-  .nav-links .cv-menu-trigger {
-    width: 100%;
-    padding: 12px 4px;
-    border-radius: 0;
-    font-size: 17px;
-    font-weight: 500;
-    color: var(--text);
-  }
-  .nav-links .cv-menu-trigger:hover {
-    background: none;
-  }
-  .nav-links .cv-menu-panel {
-    position: static;
-    min-width: 0;
-    margin: 0 0 4px;
-    padding: 0 0 0 14px;
-    border: 0;
-    border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-    border-radius: 0;
-    background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-    transform-origin: top left;
-    animation: disclosure-in 220ms var(--ease);
-  }
-  .nav-links .cv-menu-item {
-    padding: 10px 4px;
-    border-radius: 0;
-    font-size: 16px;
-    color: var(--text-2);
-  }
-  .nav-links .cv-menu-item:hover {
-    background: none;
-    color: var(--accent);
-  }
 }
-@keyframes disclosure-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* ════════════════════════════════════════════════════════════════
    CV MENU — popover anchored to its trigger
    ════════════════════════════════════════════════════════════════ */
@@ -813,6 +862,10 @@ html.lenis body {
   background: var(--surface-2);
 }
 .cv-menu-trigger--btn {
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  font-size: 15px;
+  font-weight: 500;
   color: var(--text);
 }
 .cv-menu-caret {
@@ -1438,10 +1491,6 @@ html.lenis body {
   text-transform: uppercase;
   color: var(--text-2);
 }
-.ink-dock-hint-sub {
-  color: var(--text-3);
-  opacity: 0.72;
-}
 /* Glass. Sitting over the hero canvas, the blur has live ink to work on, so
    this reads as a real material rather than a tinted box. No `isolation` here
    or on anything between this and the canvas — isolation makes an element a
@@ -1819,11 +1868,12 @@ html.lenis body {
 }
 
 /* Section heads in the Apple-style sections */
+/* The strip runs edge to edge and is a touch larger until it is revealed. */
+.tm-section { overflow-x: clip; }
 .tm-section .section-head {
   gap: 28px;
   margin-bottom: clamp(34px, 5vw, 60px);
 }
-.tm-section .section-kicker,
 .contact-inner .section-kicker,
 .startup-hero-copy .section-kicker {
   font-size: 12px;
@@ -1832,13 +1882,6 @@ html.lenis body {
   text-transform: uppercase;
   color: var(--accent);
   margin-bottom: 12px;
-}
-.tm-section .section-title {
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  line-height: 1.06;
-  letter-spacing: -0.032em;
-  font-weight: 700;
-  color: var(--text);
 }
 .tm-lead {
   display: flex;
@@ -2071,14 +2114,21 @@ html.lenis body {
   flex-shrink: 0;
 }
 
-/* Tablets and phones: the rail becomes a block on top. Number and dates sit
-   side by side, the figures turn into a two-up ledger above the kicker. */
+/* Tablets and phones: one column. Number and dates sit side by side on top,
+   then company, title and summary, and only then the figures: read first,
+   "Core Team Member" passed for the job title. */
 @media (max-width: 900px) {
   .work-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    gap: 0;
     padding: 36px 16px;
   }
+  .work-rail,
+  .work-body { display: contents; }
+  .work-id { margin-bottom: 22px; }
+  .work-figures { order: 1; }
+  .work-points-wrap,
+  .work-body .tags { order: 2; }
   .work-row--link {
     padding-right: 48px;
   }
@@ -2095,7 +2145,7 @@ html.lenis body {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 24px;
-    margin-top: 4px;
+    margin: 0 0 26px;
   }
 }
 @media (max-width: 640px) {
@@ -2121,7 +2171,7 @@ html.lenis body {
   padding: 8px 0;
   animation: tm-scroll 50s linear infinite;
 }
-.tm-marquee:hover .tm-track {
+.tm-marquee:is(:hover, :focus-within) .tm-track {
   animation-play-state: paused;
 }
 @keyframes tm-scroll {
@@ -2219,7 +2269,56 @@ html.lenis body {
   overflow: hidden;
 }
 
+/* "Read all" opens the whole recommendation; pressing anywhere on the card does. */
+.tm-card .tm-more {
+  position: static;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 14px;
+}
+.tm-card .tm-more::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.tm-dialog {
+  width: min(620px, calc(100% - 32px));
+  max-height: min(82svh, 760px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--separator);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-3);
+  overscroll-behavior: contain;
+}
+.tm-dialog::backdrop {
+  background: color-mix(in srgb, var(--paper) 62%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.tm-dialog[open] {
+  animation: tm-open 0.35s var(--ease);
+}
+@keyframes tm-open {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.tm-dialog-body {
+  padding: clamp(22px, 4vw, 38px);
+}
+.tm-dialog-quote {
+  margin: 0 0 26px;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--text-body);
+  white-space: pre-line;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .tm-dialog[open] {
+    animation: none;
+  }
   .tm-track {
     animation: none;
     width: 100%;
@@ -2488,20 +2587,11 @@ a.lab-card:hover {
   margin-top: auto;
 }
 
-/* Domains list in the Projects section head (◇ markers, like the work points) */
-.lab-domains {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.lab-domains li {
-  display: flex;
-  gap: 10px;
-}
-.lab-domains li::before {
-  content: '◇';
-  color: var(--seal);
-  flex-shrink: 0;
+/* No room for both on a phone, where the label broke over two lines. */
+@media (max-width: 560px) {
+  .lab-toggle-kanji {
+    display: none;
+  }
 }
 
 /* ── Academic writing cards (Lab › Writing tab) ─────────────────── */
@@ -2543,14 +2633,8 @@ a.lab-card:hover {
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
-.writing-card-pdf {
-  position: absolute;
-  inset: 0;
+.writing-card-page {
   width: 100%;
-  height: 100%;
-  border: 0;
-  /* let the card button receive the click, not the iframe */
-  pointer-events: none;
 }
 .writing-card-cue {
   position: absolute;
@@ -2686,6 +2770,30 @@ a.lab-card:hover {
   font-style: normal;
   color: var(--accent);
 }
+/* Ink that writes (src/ink). The grains cover the band behind the buttons. They
+   show while they move, then the real letters come back over them. */
+.ink-stage { position: relative; }
+.ink-grains {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+.ink-grains:is([data-ink='writing'], [data-ink='stirred']) { opacity: 1; }
+.ink-grains[data-ink='resting'] { transition: opacity 0.35s linear 0.25s; }
+.ink-writing { position: relative; }
+.ink-writing[data-ink='resting'],
+.ink-writing[data-ink='resting'] em { transition: color 0.25s linear; }
+.ink-writing:is([data-ink='waiting'], [data-ink='writing'], [data-ink='stirred']),
+.ink-writing:is([data-ink='waiting'], [data-ink='writing'], [data-ink='stirred']) em { color: transparent; }
+/* The big kanji stands where the small label goes, so the label waits for it. */
+.ink-stage .section-kicker { transition: opacity 0.6s var(--ease); }
+.ink-stage:has(.ink-writing:is([data-ink='waiting'], [data-ink='writing'])) .section-kicker { opacity: 0; }
+@media print {
+  .ink-writing.ink-writing { color: var(--text); }
+}
 /* The reveal wrappers are stacking contexts. Keep the open CV menu above the location line. */
 .contact-actions-layer {
   position: relative;
@@ -2702,6 +2810,62 @@ a.lab-card:hover {
   margin-top: 26px;
   font-size: 14px;
   color: var(--text-2);
+}
+/* On the tinted band the grey fill sank into the sage; use the card surface. */
+.section--alt .btn--ghost {
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.section--alt .btn--ghost:hover {
+  background: var(--surface-sunken);
+}
+/* On a phone the four buttons wrapped three and one. The main one takes the
+   first row and the rest share the second. */
+@media (max-width: 480px) {
+  .contact-actions {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+  .contact-actions > .btn--seal {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+/* Address and "Copied" share one spot, so nothing moves when they swap. */
+.contact-email {
+  display: inline-grid;
+  position: relative;
+  vertical-align: baseline;
+  border-bottom: 1px solid var(--hairline-strong);
+  user-select: text;
+  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.contact-email::after {
+  content: '';
+  position: absolute;
+  inset: -12px -8px;
+}
+.contact-email:hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.contact-email > span {
+  grid-area: 1 / 1;
+  text-align: center;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.contact-email > [role='status'] { color: var(--accent); }
+.contact-email[data-copied='true'] > :first-child { opacity: 0; }
+
+/* A page that isn't there (NotFound.tsx). */
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100svh - 110px);
+  padding: 0 var(--gutter);
+  text-align: center;
 }
 
 .footer {
@@ -2867,7 +3031,7 @@ a.lab-card:hover {
 .shore-sound button:hover { background: rgba(8, 28, 38, 0.66); }
 .shore-sound svg { width: 20px; height: 20px; }
 .pond-dial {
-  --size: 96px;
+  --size: 116px;
   position: relative;
   width: var(--size);
   height: var(--size);
@@ -2880,45 +3044,46 @@ a.lab-card:hover {
   height: 100%;
   border-radius: 50%;
   color: #fff;
-  background: rgba(8, 28, 38, 0.5);
+  /* Air above the horizon, water below. */
+  background: linear-gradient(rgba(8, 28, 38, 0.52) 50%, rgba(4, 16, 26, 0.74) 50%);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   touch-action: none;
 }
 .pond-controls .pond-dial button { cursor: grab; }
 .pond-controls .pond-dial button:active { cursor: grabbing; }
-/* The sky through one day, read clockwise from noon. */
-.pond-track {
-  position: absolute;
-  inset: 7.5%;
-  border-radius: 50%;
-  background: conic-gradient(#c3e9f3, #d5ebdf 40deg, #ffdc95 64deg, #ff9d4a 86deg, #de5f45 106deg, #5f4c89 128deg,
-    #26396a 152deg, #1c2d58 180deg, #2b4076 244deg, #b980a6 264deg, #ffbf92 283deg, #dcf0ee 316deg, #c3e9f3);
-  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-  mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
-}
+/* The time above the horizon, the name of the hour below it. */
 .pond-face {
   position: absolute;
   inset: 0;
   display: grid;
-  align-content: center;
+  grid-template-rows: 1fr 1fr;
   justify-items: center;
-  gap: 2px;
-  line-height: 1.1;
+  line-height: 1;
 }
 .pond-face b {
-  font-size: 15px;
+  align-self: end;
+  padding-bottom: 7px;
+  font-size: 18px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
-/* The name of the hour, or what a press will do. */
-.pond-phase { display: grid; place-items: center; height: 14px; font-size: 12px; }
-.pond-phase > * { grid-area: 1 / 1; transition: opacity var(--t-fast) var(--ease); }
-.pond-phase svg { width: 11px; height: 11px; opacity: 0; }
-.pond-dial:not([data-playing], [data-moving]) .pond-phase svg,
-.pond-dial button:is(:hover, :focus-visible) .pond-phase svg { opacity: 1; }
-.pond-dial:not([data-playing], [data-moving]) .pond-phase [data-phase],
-.pond-dial button:is(:hover, :focus-visible) .pond-phase [data-phase] { opacity: 0; }
+.pond-face [data-phase] { padding-top: 7px; font-size: 13px; }
+/* What a press will do. */
+.pond-face svg {
+  position: absolute;
+  bottom: 20%;
+  width: 9px;
+  height: 9px;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.pond-dial:not([data-playing], [data-moving]) .pond-face svg,
+.pond-dial button:is(:hover, :focus-visible) .pond-face svg { opacity: 0.85; }
+.pond-day-marks { stroke: #fff; stroke-width: 4; stroke-dasharray: 0.2 0.8; stroke-dashoffset: 0.1; opacity: 0.85; }
+.pond-night-marks { stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 0 1; opacity: 0.6; }
+.pond-horizon { stroke: #fff; stroke-width: 0.8; opacity: 0.4; }
 .pond-orbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pond-bead {
   transform-origin: 48px 48px;
@@ -2993,12 +3158,14 @@ a.lab-card:hover {
 }
 @media (max-width: 560px) {
   .pond-cue { max-width: 26ch; }
-  .pond-dial { --size: 88px; }
-  .pond-face b { font-size: 13px; }
+  .pond-dial { --size: 98px; }
+  .pond-face b { font-size: 15px; }
+  .pond-face [data-phase] { font-size: 12px; }
   /* Clear the dial on a short phone. */
-  .koi-section .scene-overlay { padding-top: clamp(118px, 14vh, 148px); }
+  .koi-section .scene-overlay { padding-top: clamp(130px, 15.5vh, 148px); }
 }
-.pond-cue span {
+.pond-cue span,
+.pond-title {
   display: inline-block;
   animation: hero-copy-in 520ms var(--ease) both;
 }
@@ -3023,11 +3190,17 @@ a.lab-card:hover {
   overflow: hidden;
   clip-path: inset(50%);
 }
+.koi-tags {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
 .koi-tag {
   position: absolute;
-  z-index: 2;
-  top: -76px;
-  left: 44px;
+  top: 0;
+  left: 0;
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -3038,23 +3211,29 @@ a.lab-card:hover {
   line-height: 1.3;
   white-space: nowrap;
   background: rgba(8, 28, 38, 0.52);
-  pointer-events: none;
   opacity: 0;
-  transition: opacity var(--t-base) var(--ease);
+  scale: 0.9;
+  transition: opacity var(--t-base) var(--ease), scale var(--t-base) var(--ease);
 }
-/* A fine line from the shoulder of the fish up to its name. */
-.koi-tag::before {
+/* A fine line from the koi to its name, with a dot on the koi. */
+.koi-tag::before,
+.koi-tag::after {
   content: '';
   position: absolute;
-  left: -34px;
-  bottom: -30px;
-  width: 58px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.72);
-  rotate: -40deg;
+  top: 0;
+  left: 0;
+  translate: var(--from, 0 0);
+  background: rgba(255, 255, 255, 0.78);
 }
-.koi-tag[data-shown] { opacity: 1; }
+.koi-tag::before { width: var(--line, 0); height: 1px; rotate: var(--lean, 0rad); transform-origin: 0 0; }
+.koi-tag::after { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; }
+.koi-tag[data-shown] { opacity: 1; scale: 1; }
+/* One koi after another, on the first visit only. */
+.koi-tags[data-meeting] .koi-tag[data-shown] { transition-delay: var(--turn-in); }
 .koi-tag b { font-weight: 500; }
+@media (max-width: 560px) {
+  .koi-tag { gap: 6px; padding: 5px 10px; font-size: 12px; }
+}
 .koi-scrollcue {
   position: absolute;
   left: 50%;
@@ -3079,7 +3258,7 @@ a.lab-card:hover {
   .pond-controls *,
   .pond-controls .theme-switch-thumb,
   .koi-tag { transition: none; }
-  .pond-cue span, .pond-dial[data-hint] .pond-nudge { animation: none; }
+  .pond-cue span, .pond-title, .pond-dial[data-hint] .pond-nudge { animation: none; }
   /* The header fades in place here. Clear its full height as it returns. */
   .pond-controls {
     top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));
@@ -3472,6 +3651,10 @@ a.lab-card:hover {
 #slush .startup-fig-img {
   height: auto;
   border-radius: var(--r-md);
+}
+/* The photos' own shape, held before they load so the page doesn't jump. */
+#slush .startup-fig-img:not(.startup-fig-img--cert) {
+  aspect-ratio: 3 / 4;
 }
 #slush .startup-fig-img--cert {
   height: auto;
@@ -3957,6 +4140,10 @@ button.img-slot {
   text-transform: uppercase;
   color: var(--ink2);
 }
+/* On a phone the last hand waved alone on a second line. */
+@media (max-width: 560px) {
+  .portrait-caption { letter-spacing: 0.02em; }
+}
 
 /* ── Statement ── */
 .about-text {
@@ -4291,7 +4478,15 @@ button.img-slot {
   white-space: nowrap;
 }
 .edu-courses {
+  align-items: center;
   margin-top: 8px;
+}
+.edu-courses-label {
+  flex-basis: 100%;
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink2);
 }
 
 /* The slip: a clean sheet laid on the page (the card surface, a firm
@@ -4574,6 +4769,24 @@ button.img-slot {
    well under a fingertip. The box stays the same size so the design doesn't
    change; an invisible pad around it takes the tap. The row gap grows to match,
    so neighbouring pads meet rather than overlap and steal each other's taps. */
+@media (pointer: coarse) {
+  .nav-menu,
+  .nav-brand,
+  .nav .cv-menu-trigger {
+    position: relative;
+  }
+  .nav-menu::after,
+  .nav-brand::after,
+  .nav .cv-menu-trigger::after,
+  .hero-scroll::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+  .hero-scroll::before {
+    inset: -14px;
+  }
+}
 @media (pointer: coarse) {
   .proof-link {
     position: relative;

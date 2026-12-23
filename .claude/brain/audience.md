@@ -74,4 +74,4 @@ What each section is for. When you change a section, keep it doing its job. If i
 | 11 | Contact (`contact`) | One clear next step | everyone |
 | /startups | `startup-hero`, `xstryv`, `pathways`, `slush`, `contact` | The startup side: XSTRYV, the Pathways pre-incubator, Slush | founders |
 
-After the pond, sections alternate between plain and tinted (`section--alt`): Education plain, Skills tinted, Certifications plain, Projects tinted, Recognition plain, Testimonials tinted, Contact plain. Moving or adding a section means re-checking that order.
+After the pond, sections alternate between plain and tinted (`section--alt`): Education plain, Skills tinted, Certifications plain, the award ribbon tinted, Projects plain, Recognition tinted, Testimonials plain, Contact tinted. Moving or adding a section means re-checking that order.

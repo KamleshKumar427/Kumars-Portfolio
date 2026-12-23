@@ -27,8 +27,8 @@ export const projects: Project[] = [
   {
     title: 'Cloud DevOps: AWS Deployment with Infrastructure-as-Code',
     description:
-      'Deployed a containerized web app on AWS entirely from code, with AWS CDK. ECS Fargate, ECR, the load balancer, S3, CloudFront and the networking are all versioned and come up with one command. CI-style scripts for Windows, macOS and Linux deploy the stack, check it, and tear it down again in minutes.',
-    tech: ['AWS CDK', 'Terraform', 'Docker', 'ECS Fargate', 'CloudFront', 'S3', 'CI/CD', 'TypeScript'],
+      'Deployed a containerized web app on AWS entirely from code, with AWS CDK: ECS Fargate, ECR, the load balancer, S3, CloudFront and the networking. Scripts for Windows, macOS and Linux deploy the stack, check it, and tear it down again.',
+    tech: ['AWS CDK', 'Docker', 'ECS Fargate', 'CloudFront', 'S3', 'TypeScript'],
     github: 'https://github.com/KamleshKumar427/WebApplicationAWSHostingUsingIaC',
     images: [
       {
@@ -103,10 +103,7 @@ export const projects: Project[] = [
       'Built a VR metaverse classroom (WebXR, Three.js) with a fine-tuned LLaMA-2 7B model on Meta Quest 2 for live teacher interaction.',
     tech: ['WebXR', 'Three.js', 'Python', 'PyTorch', 'LLaMA-2 7B'],
     github: 'https://github.com/KamleshKumar427/AI-based-conversational-bot-in-Metaverse',
-    images: [
-      { src: '/images/projects/VR-metaverse1.png', alt: 'VR metaverse classroom, screenshot 1' },
-      { src: '/images/projects/VR-metaverse2.png', alt: 'VR metaverse classroom, screenshot 2' },
-    ],
+    images: [{ src: '/images/projects/VR-metaverse.webp', alt: 'VR metaverse classroom, screenshot' }],
     ranks: { ai: 1 },
     category: 'AI',
   },

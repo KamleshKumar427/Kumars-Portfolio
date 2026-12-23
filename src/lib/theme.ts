@@ -3,10 +3,13 @@ export type ThemePreference = 'light' | 'dark'
 const STORAGE_KEY = 'theme'
 
 export function getStoredTheme(): ThemePreference {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored === 'light' || stored === 'dark') return stored
   // First visit: default to light (ignore OS preference); user can toggle.
-  return 'light'
+  // Browsers that block site data throw here, and that used to blank the page.
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
 }
 
 export function applyTheme(preference: ThemePreference) {
@@ -16,13 +19,27 @@ export function applyTheme(preference: ThemePreference) {
 
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.setAttribute('content', preference === 'dark' ? '#0c0e12' : '#e8e6e2')
+    meta.setAttribute('content', preference === 'dark' ? '#141519' : '#fbfcf9')
   }
 }
 
-export function storeTheme(preference: ThemePreference) {
-  localStorage.setItem(STORAGE_KEY, preference)
-  applyTheme(preference)
+const loadScatter = () => import('../ink/scatter')
+/** Fetch the grains while the pointer is still on its way to the switch. */
+export const warmTheme = () => void loadScatter().catch(() => {})
+
+/** Save the choice and show it. With a `from` point, the new theme spreads over
+ *  the page from there, and the page comes apart into grains and back together
+ *  as it passes (ink/scatter.ts). */
+export function storeTheme(preference: ThemePreference, from?: { x: number; y: number }) {
+  try {
+    localStorage.setItem(STORAGE_KEY, preference)
+  } catch {
+    // storage is blocked: the choice lasts until the page is closed
+  }
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const change = () => applyTheme(preference)
+  if (!from || still) return change()
+  loadScatter().then(({ scatter }) => scatter(from, change)).catch(change)
 }
 
 export function cycleTheme(current: ThemePreference): ThemePreference {

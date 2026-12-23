@@ -14,19 +14,16 @@ import { TestimonialsSection } from './sections/TestimonialsSection'
 import { ContactSection } from './sections/ContactSection'
 import { KoiPondSection } from './pond/KoiPondSection'
 import { useSeo } from './hooks/useSeo'
+import { seo } from './data/seo'
 
-/** Single-page sumi-e portfolio: hero → about → work → pond → path →
- *  skills → certifications → award ribbon → lab → recognition → voices → contact.
+/** Single-page sumi-e portfolio: hero → about → work → pond → education →
+ *  skills → certifications → award ribbon → projects → recognition →
+ *  testimonials → contact.
  *  After the pond, sections alternate plain / tinted — keep it that way when
  *  adding one (the tint is the `section--alt` class). */
 export function Portfolio() {
   const headerRef = useRef<HTMLElement>(null)
-  useSeo({
-    title: 'Kamlesh Kumar — AI Full-Stack Software Engineer · Helsinki',
-    description:
-      'Kamlesh Kumar is an AI full-stack engineer in Helsinki, Finland — PCI DSS payment systems, a recruitment platform run as its only engineer, and open-source database internals. MSc Computer Science, University of Helsinki. Open to roles where ownership matters.',
-    canonical: 'https://kamleshkumar.eu/',
-  })
+  useSeo(seo.home)
   return (
     <>
       <Header ref={headerRef} />

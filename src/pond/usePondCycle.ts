@@ -31,7 +31,7 @@ export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolea
     if (!trip.current) setDark(night >= 0.5)
     const el = dial.current
     if (!el) return
-    const { time, kanji, name } = clockFace(hour.current)
+    const { time, name } = clockFace(hour.current)
     // Noon at the top, midnight at the bottom, sunrise and sunset level.
     el.style.setProperty('--turn', `${(wrapHour(hour.current) - 12) * 15}deg`)
     el.style.setProperty('--night', String(night))
@@ -39,7 +39,7 @@ export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolea
     if (el.dataset.time === time) return
     el.dataset.time = time
     el.querySelector('[data-clock]')!.textContent = time
-    el.querySelector('[data-phase]')!.textContent = kanji
+    el.querySelector('[data-phase]')!.textContent = name
     const range = el.querySelector('input')!
     range.value = String(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)))
     range.setAttribute('aria-valuetext', `${time}, ${name}`)

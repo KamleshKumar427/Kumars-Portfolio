@@ -29,10 +29,9 @@ export const xstryv: Experience = {
     "A startup recruitment platform connecting talent with companies, used by **3,000+** users and **250+** startups. Joined as the only engineer and a core team member, leading the platform’s technical side end-to-end.",
   points: [
     "Built a **multi-user messaging system** between companies and talent, featuring in-chat acceptance/rejection workflows and scheduled Inngest background jobs to deliver **rate-limited email notifications**.",
-    "**Implemented a self-serve applicant workflow** so companies can independently manage hiring on the platform, with excel data export and bulk in-platform messaging announcements.",
-    "Implemented **Upstash Redis caching layer** and Sentry error tracking from scratch, boosting **system performance** and **observability**.",
+    "**Implemented a self-serve applicant workflow** so companies can independently manage hiring on the platform, with Excel data export and bulk in-platform messaging announcements.",
+    "Implemented an **Upstash Redis caching layer** and Sentry error tracking from scratch, boosting **system performance** and **observability**.",
     "**Traced a race condition** between two signup paths that caused mismatched user IDs across database tables and metadata, diagnosed the root cause, and shipped a permanent fix.",
-    "Debugged and resolved **pre-existing inconsistent data across the auth and application layers**.",
     "Participated in product and market discussions, shaped decisions, built a full understanding of the business alongside the code, and hired two new developer interns.",
   ],
   stats: [
@@ -49,16 +48,16 @@ export const experience: Experience[] = [
   {
     n: '02',
     meta: ['JUN 2024–JUL 2025', 'FULL-TIME', 'IRELAND · REMOTE'],
-    kicker: 'Datapulse Technologies · PCI DSS L1 Gateway',
+    kicker: 'Datapulse Technologies · Payment Gateway',
     title: 'Full Stack Engineer (Fin-Tech)',
     summary:
-      'PCI DSS Level 1 payment gateway, with 25+ years legacy code, processing tens of millions of euros in 20+ currencies. Worked with teams in Ireland, Cyprus, and Pakistan.',
+      'A legacy payment gateway, 25+ years old, processing tens of millions of euros in 20+ currencies. It meets PCI DSS Level 1, the strictest compliance level for card payments. Worked with teams in Ireland, Cyprus, and Pakistan.',
     points: [
-      'Migrated an in-house MSSQL server database to a **managed YugabyteDB service on Azure**, moving millions of rows with multi-tenant database isolation.',
       'Cut end-to-end payment processing time by **11%** by optimizing slow SQL queries and indexes, and making transaction status updates asynchronous.',
-      'Built the end-to-end **Google Pay** integration (APIs, token handling, and webhooks) and collaborated with Google tech team to qualify as an official participating processor.',
-      'Helped complete the **Apple Pay integration** in the core gateway.',
+      'Built the end-to-end **Google Pay** integration (APIs, token handling, and webhooks) and collaborated with Google’s technical team to qualify as an official participating processor.',
+      'Migrated an in-house MSSQL server database to a **managed YugabyteDB service on Azure**, moving millions of rows with multi-tenant database isolation.',
       'Worked directly with **gateway customers** to resolve technical issues (webhooks, risk rules, performance) and ship fixes to production.',
+      'Helped complete the **Apple Pay integration** in the core gateway.',
       'Improved data consistency and user experience across platforms by designing PCI-compliant, JWT-secured **REST APIs** for direct mobile integration.',
     ],
     stats: [
@@ -77,8 +76,8 @@ export const experience: Experience[] = [
     summary:
       'Contributed 11 merged pull requests to **Apache AGE**, an open-source graph database extension for PostgreSQL.',
     points: [
-      'Made AGE’s Cypher queries to work with **Pgpool-II** (Load balancing tool for PostgreSQL).',
-      'Wrote C code that lets Pgpool-II parse each cypher query and route it: sending reads to replica servers and writes to the main server. Covered the change with **regression tests**.',
+      'Made AGE’s Cypher queries work with **Pgpool-II**, a load-balancing tool for PostgreSQL.',
+      'Wrote C code that lets Pgpool-II parse each Cypher query and route it: sending reads to replica servers and writes to the main server. Covered the change with **regression tests**.',
       'Built the Go backend for a desktop app for managing AGE databases. Wrote the REST APIs, routing, and sessions that let users connect to a database, run queries and visualize query results.',
       'Contributed to AgeDB-Cloud, a web app for using AGE in the browser without installing it. Set up automatic deployment to a **DigitalOcean** VM with **GitHub Actions**.',
     ],
@@ -88,7 +87,7 @@ export const experience: Experience[] = [
         label: 'merged into Apache AGE\u00a0↗',
         href: 'https://github.com/apache/age/pulls?q=is:pr+author:KamleshKumar427+is:merged',
       },
-      { value: '4.9k', label: 'Github Stars ⭐' },
+      { value: '4.9k', label: 'Apache AGE stars on GitHub ⭐' },
     ],
     tech: ['C', 'Go', 'PostgreSQL', 'Pgpool-II', 'React', 'Node.js', 'MongoDB', 'PM2'],
     href: 'https://github.com/apache/age',

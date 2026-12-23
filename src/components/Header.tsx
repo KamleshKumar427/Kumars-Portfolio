@@ -16,12 +16,31 @@ const LINKS = [
 export function Header({ ref }: { ref?: Ref<HTMLElement> }) {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
+  const [current, setCurrent] = useState('')
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // The section crossing the middle of the screen is the current one.
+  useEffect(() => {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          const href = `#${target.id}`
+          setCurrent((now) => (isIntersecting ? href : now === href ? '' : now))
+        }
+      },
+      { rootMargin: '-50% 0px -50% 0px' },
+    )
+    LINKS.forEach(({ href }) => {
+      const section = document.querySelector(href)
+      if (section) seen.observe(section)
+    })
+    return () => seen.disconnect()
   }, [])
 
   return (
@@ -39,15 +58,22 @@ export function Header({ ref }: { ref?: Ref<HTMLElement> }) {
         <div className="nav-end">
           <nav className={`nav-links ${open ? 'is-open' : ''}`} aria-label="Sections">
             {LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="nav-link" onClick={() => setOpen(false)}>
+              <a
+                key={link.href}
+                href={link.href}
+                className="nav-link"
+                aria-current={current === link.href ? 'location' : undefined}
+                onClick={() => setOpen(false)}
+              >
                 {link.label}
               </a>
             ))}
             <Link to="/startups" className="nav-link nav-link--accent" onClick={() => setOpen(false)}>
               Startups ↗
             </Link>
-            <CvMenu />
           </nav>
+          {/* Outside the drawer, so a phone shows the CV without opening the menu. */}
+          <CvMenu />
 
           <ThemeToggle />
 

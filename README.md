@@ -76,7 +76,7 @@ public/           # Static assets (favicon, images, CV, CNAME)
 
 ## Tech stack
 
-React 19 · TypeScript · Vite · Tailwind CSS 4 · Framer Motion · GSAP · Lenis · Three.js · React Three Fiber
+React 19 · TypeScript · Vite · Tailwind CSS 4 · GSAP · Lenis · Three.js · React Three Fiber
 
 ## License
 
@@ -86,4 +86,4 @@ You are free to use, copy, modify, and distribute this code for personal or comm
 
 ## Author
 
-**Kamlesh Kumar** — [kamleshkumar.eu](https://kamleshkumar.eu) · [GitHub](https://github.com/KamleshKumar427) · [LinkedIn](https://linkedin.com/in/kamlesh-kumar-389847224)
+**Kamlesh Kumar** — [kamleshkumar.eu](https://kamleshkumar.eu) · [GitHub](https://github.com/KamleshKumar427) · [LinkedIn](https://www.linkedin.com/in/kamlesh-kumar-%E2%9C%AA-389847224/)

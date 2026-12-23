@@ -11,7 +11,7 @@ export type Education = {
   note?: string
   /** claims worth stating in full */
   points?: string[]
-  /** figures, shown as boxes — quicker to read than the same numbers in a sentence */
+  /** figures, shown on the Record slip. Don't repeat them in `points`. */
   stats?: { value: string; label: string }[]
   /** coursework worth naming */
   courses?: string[]
@@ -29,15 +29,13 @@ export const education: Education[] = [
     focus:
       'Study track: Software Engineering — scalable systems, full-stack development, ML/deep learning and MLOps.',
     points: [
-      'Awarded a 100% scholarship on academic merit.',
-      'Master’s thesis: a deep learning algorithm for detecting hypertensive retinopathy in cats from retinal fundus images, part of Optomed Oy’s veterinary AI project.',
-      'The thesis is funded by an AI Thesis Grant from the Technology Industries of Finland Centennial Foundation (2026).',
-      'Expected graduation: May 2027.',
+      'Master’s thesis with Optomed Oy: an AI algorithm that looks for eye damage from high blood pressure in cats (hypertensive retinopathy), using images of the retina.',
+      'Funded by an AI Thesis Grant from the Technology Industries of Finland Centennial Foundation.',
     ],
     stats: [
       { value: '4.9 / 5', label: 'Grade' },
       { value: '90 / 90 ECTS', label: 'Coursework completed' },
-      { value: 'Deep learning · retinal images', label: 'Master’s thesis · 30 ECTS · ongoing' },
+      { value: 'AI · retinal images', label: 'Master’s thesis · 30 ECTS · ongoing' },
       { value: '100%', label: 'Scholarship · merit-based' },
     ],
     courses: [
@@ -45,10 +43,10 @@ export const education: Education[] = [
       'DevOps',
       'Machine Learning',
       'MLOps',
-      'Docker & Kubernetes',
+      'Docker',
       'Full-Stack (React · TypeScript · Node)',
-      'Databases',
-      'Scalable Architecture',
+      'Data Warehousing & BI',
+      'Software Architecture',
     ],
     links: [
       {
@@ -65,8 +63,7 @@ export const education: Education[] = [
     logoTheme: 'color',
     focus: 'Computer-science fundamentals, with a final year spent on VR and language models.',
     points: [
-      'Awarded a 100% scholarship on academic merit.',
-      'Vice-President of Hack Club, and a United Nations MCN Fellow.',
+      'Vice-President of Hack Club, and a United Nations Millennium Fellow.',
     ],
     stats: [{ value: '100%', label: 'Scholarship · merit-based' }],
     note: 'Final-year project: WebXR metaverse classroom with a fine-tuned LLaMA-2 7B model on Meta Quest 2.',
@@ -84,7 +81,7 @@ export const education: Education[] = [
         href: 'https://drive.google.com/file/d/1JHPBLhS0tAdyOVVjbnvBHtfLHKrYHLy8/view?usp=sharing',
       },
       {
-        label: 'United Nations MCN Fellow',
+        label: 'United Nations Millennium Fellow',
         href: 'https://drive.google.com/drive/u/0/folders/1g2FoR_6SYC1bY6Og4j09LgebYkWnFTrw',
       },
       {

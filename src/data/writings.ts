@@ -5,6 +5,8 @@ export type Writing = {
   description: string
   /** PDF under public/ */
   pdf: string
+  /** Picture of its first page. Phones can't show a PDF inside a page. */
+  poster: string
   /** Page aspect ratio (width / height) so the lightbox frame fits it exactly.
    *  A4 portrait ≈ 595 / 842. */
   aspect: number
@@ -17,6 +19,7 @@ export const writings: Writing[] = [
     description:
       'A focused review of the empirical evidence on whether LLM-generated and LLM-refactored code introduces subtle logic errors, wrong assumptions, and missed edge cases that slip past human review.',
     pdf: '/AcadmicWrittings/llm-assisted-coding-functional-correctness.pdf',
+    poster: '/AcadmicWrittings/llm-assisted-coding-functional-correctness.webp',
     aspect: 595 / 842,
   },
   {
@@ -25,6 +28,7 @@ export const writings: Writing[] = [
     description:
       'Comparing three architectures for bringing Large Language Models into OLAP and data-warehousing systems — from keeping the model outside the analytical engine to embedding it deep inside the query path.',
     pdf: '/AcadmicWrittings/where-should-the-llm-live.pdf',
+    poster: '/AcadmicWrittings/where-should-the-llm-live.webp',
     aspect: 595 / 842,
   },
 ]

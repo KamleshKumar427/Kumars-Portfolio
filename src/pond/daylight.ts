@@ -19,35 +19,46 @@ type Key = {
   foam: string
   mist: number
   night: number
+  /** How much of the pond the sun still finds between the trees. */
+  reach: number
 }
 
+// The rock and the water keep their own colour all day. Warmth belongs to the
+// sun alone, and only where it reaches: tint the sky, the water or the foam and
+// the hour turns into a colour filter.
 const day: Key[] = [
   { hour: 0, sun: '#000000', sunlight: 0, sky: '#5f7fae', skylight: 0.17, zenith: '#33507e', glow: '#5d7ba6', mirror: 15,
-    shallow: '#16263a', deep: '#070f1e', foam: '#4d5f78', mist: 0, night: 1 },
+    shallow: '#16263a', deep: '#070f1e', foam: '#4d5f78', mist: 0, night: 1, reach: 0 },
   { hour: 4.4, sun: '#000000', sunlight: 0, sky: '#6480b4', skylight: 0.18, zenith: '#38507f', glow: '#6f7fae', mirror: 15,
-    shallow: '#18283f', deep: '#081124', foam: '#52637e', mist: 0.25, night: 1 },
-  { hour: 5.6, sun: '#ffa594', sunlight: 0.40, sky: '#a4aede', skylight: 0.40, zenith: '#7388c4', glow: '#ffb3b0', mirror: 10,
-    shallow: '#4a6480', deep: '#1a3354', foam: '#b9adc4', mist: 0.9, night: 0.42 },
-  { hour: 6.8, sun: '#ffc694', sunlight: 1.10, sky: '#c0d2ec', skylight: 0.52, zenith: '#a2c0e2', glow: '#ffd9b8', mirror: 6,
-    shallow: '#6aa0a4', deep: '#1c5668', foam: '#f3dcd4', mist: 0.72, night: 0.06 },
+    shallow: '#18283f', deep: '#081124', foam: '#52637e', mist: 0.25, night: 1, reach: 0 },
+  { hour: 5, sun: '#000000', sunlight: 0, sky: '#93b0c6', skylight: 0.31, zenith: '#6a92b0', glow: '#b4c6d0', mirror: 9.5,
+    shallow: '#356272', deep: '#0f3246', foam: '#93a5b2', mist: 0.32, night: 0.46, reach: 0.1 },
+  { hour: 6.1, sun: '#ffc182', sunlight: 1.25, sky: '#b0cbdc', skylight: 0.40, zenith: '#94b9d0', glow: '#ebe5d6', mirror: 6.2,
+    shallow: '#4f9095', deep: '#0e4c5c', foam: '#dcdfdc', mist: 0.42, night: 0.1, reach: 0.4 },
+  { hour: 7.2, sun: '#ffdca8', sunlight: 1.42, sky: '#c2dbe8', skylight: 0.48, zenith: '#a9cfde', glow: '#f3ecdc', mirror: 4.2,
+    shallow: '#5aaaa5', deep: '#095a66', foam: '#f0efe6', mist: 0.3, night: 0.01, reach: 0.72 },
   { hour: 9, sun: '#fff0d6', sunlight: 1.42, sky: '#cfe8f2', skylight: 0.52, zenith: '#b9dcec', glow: '#fff4e0', mirror: 2.6,
-    shallow: '#5fc0b4', deep: '#045e6c', foam: '#f7f6ec', mist: 0.08, night: 0 },
+    shallow: '#5fc0b4', deep: '#045e6c', foam: '#f7f6ec', mist: 0.08, night: 0, reach: 1 },
   { hour: 12, sun: '#fffaf0', sunlight: 1.55, sky: '#d4eef6', skylight: 0.55, zenith: '#b4dcf0', glow: '#fffaf0', mirror: 2,
-    shallow: '#5ec8bb', deep: '#02616e', foam: '#fbfbf4', mist: 0, night: 0 },
-  { hour: 15.6, sun: '#ffe8bc', sunlight: 1.42, sky: '#d6e6e6', skylight: 0.5, zenith: '#b6d2de', glow: '#ffe6b8', mirror: 2.8,
-    shallow: '#68bca8', deep: '#065a66', foam: '#fbf3e0', mist: 0, night: 0 },
-  { hour: 17.7, sun: '#ffa347', sunlight: 1.28, sky: '#c3b9c4', skylight: 0.40, zenith: '#7f93c4', glow: '#ffb564', mirror: 7,
-    shallow: '#7f9a80', deep: '#174b5c', foam: '#ffd9ac', mist: 0, night: 0.08 },
-  { hour: 19, sun: '#ff6a34', sunlight: 0.42, sky: '#8c86b8', skylight: 0.28, zenith: '#4a5290', glow: '#ff8a5e', mirror: 12,
-    shallow: '#4a5270', deep: '#152a4c', foam: '#c78f90', mist: 0, night: 0.5 },
-  { hour: 20.4, sun: '#4a1c30', sunlight: 0.06, sky: '#6b78b4', skylight: 0.2, zenith: '#3b4a80', glow: '#8a6a92', mirror: 15,
-    shallow: '#232f4e', deep: '#0c1630', foam: '#66688a', mist: 0, night: 0.9 },
-  { hour: 21.8, sun: '#000000', sunlight: 0, sky: '#5f7fae', skylight: 0.17, zenith: '#33507e', glow: '#5d7ba6', mirror: 15,
-    shallow: '#16263a', deep: '#070f1e', foam: '#4d5f78', mist: 0, night: 1 },
+    shallow: '#5ec8bb', deep: '#02616e', foam: '#fbfbf4', mist: 0, night: 0, reach: 1 },
+  { hour: 14.5, sun: '#fff6e4', sunlight: 1.50, sky: '#d4ebf3', skylight: 0.54, zenith: '#b4d9ec', glow: '#fff6e6', mirror: 2.2,
+    shallow: '#5fc5b7', deep: '#035f6c', foam: '#fbfaf1', mist: 0, night: 0, reach: 1 },
+  { hour: 16.3, sun: '#ffe6bd', sunlight: 1.45, sky: '#cbdfee', skylight: 0.48, zenith: '#a9cbe2', glow: '#f6ecd8', mirror: 3.4,
+    shallow: '#5db4a9', deep: '#065463', foam: '#faf0dc', mist: 0, night: 0, reach: 0.8 },
+  { hour: 17.3, sun: '#ffc57c', sunlight: 1.75, sky: '#b2cde0', skylight: 0.40, zenith: '#8fb6d0', glow: '#e9e0c6', mirror: 4.6,
+    shallow: '#4b9590', deep: '#0a4656', foam: '#f3e0c2', mist: 0, night: 0, reach: 0.6 },
+  { hour: 18.1, sun: '#ffae5e', sunlight: 1.36, sky: '#9cb9d0', skylight: 0.32, zenith: '#739cba', glow: '#d3cdb4', mirror: 6,
+    shallow: '#387278', deep: '#0b3848', foam: '#d9c4a6', mist: 0, night: 0.05, reach: 0.44 },
+  { hour: 18.9, sun: '#ff8a48', sunlight: 0.10, sky: '#8caac0', skylight: 0.285, zenith: '#5b84a2', glow: '#9db0b8', mirror: 9,
+    shallow: '#2a5764', deep: '#0b2c3c', foam: '#8797a2', mist: 0, night: 0.3, reach: 0.06 },
+  { hour: 19.8, sun: '#000000', sunlight: 0, sky: '#7794b2', skylight: 0.225, zenith: '#44688a', glow: '#6e8ca6', mirror: 12.5,
+    shallow: '#1d3d50', deep: '#091f30', foam: '#61748a', mist: 0, night: 0.7, reach: 0 },
+  { hour: 21.2, sun: '#000000', sunlight: 0, sky: '#5f7fae', skylight: 0.17, zenith: '#33507e', glow: '#5d7ba6', mirror: 15,
+    shallow: '#16263a', deep: '#070f1e', foam: '#4d5f78', mist: 0, night: 1, reach: 0 },
 ]
 
 const colours = ['sun', 'sky', 'zenith', 'glow', 'shallow', 'deep', 'foam'] as const
-const amounts = ['mirror', 'mist', 'night'] as const
+const amounts = ['mirror', 'mist', 'night', 'reach'] as const
 type Colour = [number, number, number]
 type Colours = Record<typeof colours[number], Colour>
 
@@ -70,7 +81,7 @@ export function createLight() {
     ...Object.fromEntries(colours.map(name => [name, [0, 0, 0]])) as Colours,
     /** Sideways travel of the sun's rays for each unit they fall, page axes (y up), pointing to the sun. */
     slope: [0, 0] as [number, number],
-    mirror: 0, mist: 0, night: 0,
+    mirror: 0, mist: 0, night: 0, reach: 0,
   }
 }
 export type PondLight = ReturnType<typeof createLight>
@@ -88,7 +99,8 @@ export function lightAt(hour: number, out: PondLight) {
   // Left to right, like the bead on the dial: the sun rises over the deep end,
   // leans over the top of the page at noon and sets behind the pines. Every
   // shadow in the pond follows it round.
-  const path = Math.PI * Math.min(1, Math.max(0, (h - 5) / 15))
+  // It is up from about six to six, level with the horizon on the dial.
+  const path = Math.PI * (h < 9 ? Math.max(0, h - 5.8) / 12 : h < 12 ? (h - 5) / 15 : Math.min(1, 7 / 15 + (h - 12) * 8 / 93))
   out.slope[0] = -0.86 * Math.cos(path)
   out.slope[1] = 0.24 + 0.2 * Math.sin(path)
   return out
@@ -113,10 +125,11 @@ export function travel(trip: Trip, hour: number, seconds: number) {
   return Math.abs(left) < 0.02 || (trip.to - next) * left <= 0 ? trip.to : next
 }
 
-const phases = [[4.6, '夜', 'night'], [8, '暁', 'dawn'], [16.6, '昼', 'day'], [20.2, '夕', 'dusk'], [24, '夜', 'night']] as const
+const phases = [[5, 'Night'], [7, 'Dawn'], [11.5, 'Morning'], [13, 'Noon'], [17, 'Afternoon'], [18.5, 'Sunset'], [20.5, 'Evening'], [24, 'Night']] as const
 export function clockFace(hour: number) {
-  const minutes = Math.floor(wrapHour(hour) * 6) * 10
+  // The nudge keeps 18:20 from rounding down to 18:10, where the arrow keys got stuck.
+  const minutes = Math.floor(wrapHour(hour) * 6 + 1e-6) * 10
   const h = Math.floor(minutes / 60)
-  const [, kanji, name] = phases.find(([until]) => minutes / 60 < until)!
-  return { time: `${String(h).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, kanji, name }
+  const [, name] = phases.find(([until]) => minutes / 60 < until)!
+  return { time: `${String(h).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`, name }
 }

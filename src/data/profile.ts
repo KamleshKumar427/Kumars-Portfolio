@@ -12,7 +12,7 @@ export const profile = {
   about:
     'A proactive full-stack software engineer with two years of experience working on a PCI DSS Level 1 payment gateway, a recruitment platform, and open‑source database tooling.',
   /** Second line of the statement: smaller, in serif italic. */
-  aboutNote: 'I hold a BSc in Computer Science, with an MSc completing soon.',
+  aboutNote: 'I hold a BSc in Computer Science, with an MSc due in May 2027.',
   /** Caption at the portrait's corner. */
   greeting: 'こんにちは — Hello — Hei — Bonjour — مرحبا 👋🏽 ',
   /** Short answers for the at-a-glance panel beside the About copy. What I
@@ -23,7 +23,7 @@ export const profile = {
     { label: 'Based in', value: 'Helsinki, Finland', flag: 'fi' },
     { label: 'Experience in', value: 'Fintech · Startups · Open Source' },
     { label: 'Master’s', value: 'Coursework completed · thesis ongoing' },
-    { label: 'Thesis · due May 2027', value: 'Deep learning on retinal images' },
+    { label: 'Thesis · due May 2027', value: 'AI for retinal images' },
   ],
   /** About portrait, cut out of its background (transparent). Served from
    *  public/images/about/ as AVIF with a PNG fallback. */
@@ -38,7 +38,7 @@ export const profile = {
   email: 'kamlesh.kumar@helsinki.fi',
   phone: '+358 44 939 3428',
   links: {
-    linkedin: 'https://linkedin.com/in/kamlesh-kumar-389847224',
+    linkedin: 'https://www.linkedin.com/in/kamlesh-kumar-%E2%9C%AA-389847224/',
     github: 'https://github.com/KamleshKumar427',
     stackoverflow: 'https://stackoverflow.com/users/15808441/kamlesh-kumar',
     recommendations:

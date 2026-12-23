@@ -24,7 +24,7 @@ export const skills: SkillGroup[] = [
       'AWS CDK',
       'Terraform',
       'Docker',
-      'Kubernetes',
+      'Kubernetes (learning)',
       'GitHub Actions',
       'Jenkins',
       'Linux',

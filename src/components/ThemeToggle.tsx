@@ -1,4 +1,5 @@
 import { useTheme } from '../hooks/useTheme'
+import { warmTheme } from '../lib/theme'
 
 function SunIcon() {
   return (
@@ -32,12 +33,16 @@ export function ThemeToggle() {
   return <ThemeSwitch isDark={isDark} label={label} toggle={toggle} />
 }
 
-export function ThemeSwitch({ isDark, label, toggle }: { isDark: boolean; label: string; toggle: () => void }) {
+export function ThemeSwitch({ isDark, label, toggle }: { isDark: boolean; label: string; toggle: (from: { x: number; y: number }) => void }) {
   return (
     <button
       type="button"
       className={`theme-switch ${isDark ? 'is-dark' : 'is-light'}`}
-      onClick={toggle}
+      onPointerEnter={warmTheme}
+      onClick={(event) => {
+        const box = event.currentTarget.getBoundingClientRect()
+        toggle({ x: box.left + box.width / 2, y: box.top + box.height / 2 })
+      }}
       aria-label={label}
       aria-pressed={isDark}
       title={label}

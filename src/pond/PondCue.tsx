@@ -5,8 +5,8 @@ export type PondCueHandle = { ate: (fish: number, left: number) => void; dropped
 
 const touch = () => window.matchMedia('(pointer: coarse)').matches
 
-/** One line under the title. It says how to feed the koi, then who is eating. */
-export function PondCue({ ref }: { ref: Ref<PondCueHandle> }) {
+/** One line under the title. It introduces the koi, says how to feed them, then who is eating. */
+export function PondCue({ ref, meeting }: { ref: Ref<PondCueHandle>; meeting: boolean }) {
   const [line, setLine] = useState(() => `Take a break. ${touch() ? 'Tap' : 'Click'} the water to drop some food.`)
   const bites = useRef(new Map<number, number>())
   const hint = useRef<number>(undefined)
@@ -37,6 +37,7 @@ export function PondCue({ ref }: { ref: Ref<PondCueHandle> }) {
   }), [])
 
   useEffect(() => () => window.clearTimeout(hint.current), [])
+  const shown = meeting ? `Each one has a name.${touch() ? '' : ' Point at a koi to see it again.'}` : line
   // Keying the text replays its fade each time the line changes.
-  return <p className="pond-cue" role="status"><span key={line}>{line}</span></p>
+  return <p className="pond-cue" role="status"><span key={shown}>{shown}</span></p>
 }

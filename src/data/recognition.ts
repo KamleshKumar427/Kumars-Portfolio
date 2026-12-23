@@ -38,7 +38,7 @@ export const honours: Honour[] = [
     org: 'Technology Industries of Finland Centennial Foundation',
     period: '2026',
     summary:
-      'Awarded for a Master’s thesis on deep learning for detecting hypertensive retinopathy in cats from retinal fundus images, carried out as part of Optomed Oy’s veterinary AI project.',
+      'Awarded for a Master’s thesis on an AI algorithm for detecting hypertensive retinopathy in cats from retinal fundus images, part of Optomed Oy’s veterinary AI project.',
     stats: [
       { value: '€20k', label: 'Grant' },
       { value: '2026', label: 'Awarded' },
@@ -52,16 +52,15 @@ export const honours: Honour[] = [
     org: 'UN Academic Impact · MCN',
     period: '2023',
     summary:
-      'Selected as a Millennium Fellow from 44,000 applicants across 119 nations, then appointed Campus Director — a role given to the top 1% of the cohort.',
+      'Selected as a Millennium Fellow from 44,000 applicants across 119 nations, then appointed Campus Director.',
     stats: [
       { value: 'Top 9%', label: 'of 44,000 applicants' },
       { value: 'Top 1%', label: 'appointed campus director' },
       { value: '17', label: 'fellows led' },
     ],
     points: [
-      'Led 17 fellows across 5 social-impact projects as Campus Director.',
+      'Led the fellows across 5 social-impact projects.',
       'Designed and delivered 6 training sessions for the cohort.',
-      'Chosen from applicants across 119 nations; 119 campuses were selected worldwide.',
     ],
     links: [
       {
@@ -71,19 +70,16 @@ export const honours: Honour[] = [
     ],
   },
   {
-    kind: 'Slush 2025',
+    kind: 'Volunteering',
     title: 'Founder Days volunteer',
     org: 'Slush · Helsinki',
     period: '2025',
     summary:
-      'On-site crew for Founder Days at Slush, Europe’s largest startup event, helping run a gathering of more than 1,500 founders.',
+      'On-site crew for Founder Days at Slush, the startup event in Helsinki. Kept operations running and helped founders find their way.',
     stats: [
-      { value: '1,500+', label: 'founders hosted' },
-      { value: "Europe's largest", label: 'startup event' },
+      { value: '1,500+', label: 'founders at Founder Days' },
+      { value: '13,000', label: 'people at Slush' },
     ],
-    points: [
-      'Supported Founder Days operations and attendee guidance on the ground.',
-      'Helped coordinate a 1,500+ founder gathering across the event schedule.',
-    ],
+    points: [],
   },
 ]
