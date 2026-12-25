@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FluidSim } from './FluidSim'
 import { inkConfig } from './inkConfig'
 import { onInkClear } from './inkSelection'
@@ -9,15 +9,14 @@ type HeroFluidProps = {
   color: string
   /** dark vs light water/glass tint */
   isDark: boolean
-  nameShadow?: RefObject<HTMLSpanElement | null>
 }
 
 /**
- * Mounts the visit-wide fluid (see sharedFluid) into this hero. The simulation
- * and its canvas outlive the component: leaving a page detaches them, the next
- * hero re-attaches them, so painted ink carries across routes.
+ * Mounts the visit-wide fluid (see sharedFluid) into the /startups hero. The
+ * simulation and its canvas outlive the component, so painted ink is still
+ * there when a visitor comes back to the page.
  */
-export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
+export function HeroFluid({ color, isDark }: HeroFluidProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const simRef = useRef<FluidSim | null>(null)
   const colorRef = useRef(color)
@@ -59,19 +58,8 @@ export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
       // Only once, even if the visitor clears the ink or changes pages.
       if (shared.seeded) return
       shared.seeded = true
-      const name = nameShadow?.current
-      if (name) {
-        // A one-line name can reach well into the right half on tablets.
-        // Use the actual line wrap and space below the role for this first mark.
-        const compact = rect.width <= inkConfig.compact.maxWidth
-        const singleLine = name.offsetHeight < 1.5 * parseFloat(getComputedStyle(name).lineHeight)
-        const copy = name.closest<HTMLElement>('.hero-id')
-        const copyBottom = copy ? copy.offsetTop + copy.offsetHeight : rect.height * 0.6
-        sim.marble(isDarkRef.current, compact || singleLine ? copyBottom : null)
-      } else {
-        sim.addSplat(0.35, 0.55, 0.0, 0.002, true)
-        sim.addSplat(0.62, 0.42, -0.002, 0.0, true)
-      }
+      sim.addSplat(0.35, 0.55, 0.0, 0.002, true)
+      sim.addSplat(0.62, 0.42, -0.002, 0.0, true)
     }
     sizeToContainer()
 
@@ -158,22 +146,12 @@ export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
       const eyeX = clamp((midX - rect.left) / rect.width + lean.x, -0.3, 1.3)
       const eyeY = clamp(1 - (midY - rect.top) / rect.height + lean.y, -0.5, 1.5)
       sim.setEye(eyeX, eyeY)
-      // The lettering stays on the front plane. Its shadow on the ink shifts
-      // away from the same viewpoint that the water uses for refraction.
-      if (nameShadow?.current) {
-        const offset = `${((0.5 - eyeX) * 32).toFixed(1)}px ${((eyeY - 0.5) * 22).toFixed(1)}px`
-        if (offset !== lastOffset) {
-          nameShadow.current.style.translate = offset
-          lastOffset = offset
-        }
-      }
     }
 
     // ── Render loop on the wall clock ──
     // The loop pauses while the hero is off-screen. The time it missed is
     // applied as a single fade when it resumes (the clock is shared across
     // pages), so ink fades with real time and never freezes.
-    let lastOffset = ''
     let raf = 0
     let visible = true
 
@@ -211,7 +189,7 @@ export function HeroFluid({ color, isDark, nameShadow }: HeroFluidProps) {
       // as a blink during a route change. Never disposed — the fluid outlives us.
       simRef.current = null
     }
-  }, [nameShadow])
+  }, [])
 
-  return <div ref={containerRef} className={`hero-fluid ${unsupported ? 'is-fallback is-still' : ''}`} />
+  return <div ref={containerRef} className={`hero-fluid ${unsupported ? 'is-fallback' : ''}`} />
 }

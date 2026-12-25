@@ -1,6 +1,6 @@
 # Meniscus — Open-source developer portfolio
 
-A personal portfolio built with **React**, **TypeScript**, and **Vite** — fluid hero, scroll-driven sections, a koi pond WebGL scene, and a separate startups chapter. Designed to be forked, customized, and deployed.
+A personal portfolio built with **React**, **TypeScript**, and **Vite** — a hero drawn in one line, scroll-driven sections, a koi pond WebGL scene, and a separate startups chapter. Designed to be forked, customized, and deployed.
 
 **Live demo:** [kamleshkumar.eu](https://kamleshkumar.eu)
 
@@ -9,7 +9,7 @@ A personal portfolio built with **React**, **TypeScript**, and **Vite** — flui
 ## Features
 
 - Single-page dossier layout (experience, education, lab, contact) + `/startups` route
-- Ink-fluid hero, Lenis smooth scroll, GSAP scroll reveals
+- One-line hero drawings on canvas, Lenis smooth scroll, GSAP scroll reveals
 - Three.js koi pond with graceful degradation
 - Dark / light theme
 - GitHub Pages deploy workflow included
@@ -70,7 +70,7 @@ src/
   sections/       # Landing page sections
   StartupsPage.tsx
   pond/           # Koi pond (React Three Fiber)
-  hero/fluid/     # Hero fluid simulation
+  hero/           # The hero's line drawings (fluid/ is the /startups ink)
 public/           # Static assets (favicon, images, CV, CNAME)
 ```
 

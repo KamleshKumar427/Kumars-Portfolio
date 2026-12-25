@@ -5,7 +5,7 @@ export const seo = {
   home: {
     title: 'Kamlesh Kumar — AI Full-Stack Software Engineer · Helsinki',
     description:
-      'Kamlesh Kumar is an AI full-stack engineer in Helsinki, Finland — PCI DSS payment systems, a recruitment platform run as its only engineer, and open-source database tooling. MSc Computer Science, University of Helsinki. Open to roles where ownership matters.',
+      'Kamlesh Kumar is an AI full-stack engineer in Helsinki, Finland — PCI DSS payment systems, a recruitment platform run as its only engineer, and open-source database tooling. MSc Computer Science due May 2027, University of Helsinki. Open to roles where ownership matters.',
     canonical: 'https://kamleshkumar.eu/',
   },
   startups: {

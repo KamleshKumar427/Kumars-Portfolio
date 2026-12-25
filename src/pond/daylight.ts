@@ -81,12 +81,32 @@ export function createLight() {
     ...Object.fromEntries(colours.map(name => [name, [0, 0, 0]])) as Colours,
     /** Sideways travel of the sun's rays for each unit they fall, page axes (y up), pointing to the sun. */
     slope: [0, 0] as [number, number],
+    /** The sun or the moon mirrored in the pond: how far across it is, how high
+     * it stands, and how clearly each of the two shows. */
+    orb: { x: 0, high: 0, sun: 0, moon: 0 },
     mirror: 0, mist: 0, night: 0, reach: 0,
   }
 }
 export type PondLight = ReturnType<typeof createLight>
 
 export const wrapHour = (hour: number) => ((hour % 24) + 24) % 24
+
+/** The hours at which one leaves the water and the other comes in. */
+const sunUp = 5.1, moonUp = 18.8
+
+/** Where the reflection lies, from the top left corner. It rides a shallow arc
+ * that keeps clear of the title: beside it on a wide pond, under it on a phone. */
+export function orbPlace({ x, high }: PondLight['orb'], aspect: number) {
+  return aspect > 0.8 ? { left: 0.08 + 0.81 * x, top: 0.52 - 0.24 * high } : { left: 0.13 + 0.74 * x, top: 0.52 - 0.16 * high }
+}
+
+/** The hour it is when the one now in the water is pulled to this place. It
+ * stays in the water: the other one only comes once this one has gone. */
+export function orbHour(hour: number, left: number, aspect: number) {
+  const wide = aspect > 0.8, h = wrapHour(hour), isDay = h >= sunUp && h < moonUp
+  const x = Math.min(0.97, Math.max(0.03, (left - (wide ? 0.08 : 0.13)) / (wide ? 0.81 : 0.74)))
+  return { hour: wrapHour(isDay ? sunUp + x * (moonUp - sunUp) : moonUp + x * (24 - moonUp + sunUp)), leaving: x === 0.97 }
+}
 
 export function lightAt(hour: number, out: PondLight) {
   const h = wrapHour(hour)
@@ -96,28 +116,22 @@ export function lightAt(hour: number, out: PondLight) {
   const t = x * x * (3 - 2 * x)
   for (const name of colours) for (let i = 0; i < 3; i++) out[name][i] = a[name][i] + (b[name][i] - a[name][i]) * t
   for (const name of amounts) out[name] = a[name] + (b[name] - a[name]) * t
-  // Left to right, like the sun on its line: the sun rises over the deep end,
+  // Left to right, like its reflection: the sun rises over the deep end,
   // leans over the top of the page at noon and sets behind the pines. Every
   // shadow in the pond follows it round.
-  // It is up from about six to six, when the line crosses its horizon.
+  // It is up from about six to six.
   const path = Math.PI * (h < 9 ? Math.max(0, h - 5.8) / 12 : h < 12 ? (h - 5) / 15 : Math.min(1, 7 / 15 + (h - 12) * 8 / 93))
   out.slope[0] = -0.86 * Math.cos(path)
   out.slope[1] = 0.24 + 0.2 * Math.sin(path)
+  const isDay = h >= sunUp && h < moonUp
+  const since = isDay ? h - sunUp : wrapHour(h - moonUp), stays = isDay ? moonUp - sunUp : 24 - moonUp + sunUp
+  const seen = Math.min(1, since / 0.7, (stays - since) / 0.7)
+  out.orb.x = since / stays
+  out.orb.high = Math.sin(Math.PI * out.orb.x)
+  out.orb.sun = isDay ? seen : 0
+  out.orb.moon = isDay ? 0 : seen
   return out
 }
-
-/** The line of the day runs from just before dawn, so its four parts come in
- * order and the only seam is in the dark. Hours on it go from 4 to 28. */
-export const dayStart = 4
-export const onLine = (hour: number) => wrapHour(hour - dayStart) + dayStart
-/** Where each word on the line takes the pond, and from when it is that time. */
-export const dayParts = [
-  { name: 'Dawn', hour: 6.3, from: 4.6 },
-  { name: 'Noon', hour: 12, from: 8.7 },
-  { name: 'Sunset', hour: 17.6, from: 15.6 },
-  { name: 'Night', hour: 24, from: 19.9 },
-]
-export const partAt = (hour: number) => dayParts.findLastIndex(part => onLine(hour) >= part.from) + (onLine(hour) < dayParts[0].from ? dayParts.length : 0)
 
 /** Hours per second. Time lingers at sunrise and sunset, when there is most to see. */
 export function pace(hour: number) {
@@ -126,8 +140,8 @@ export function pace(hour: number) {
 
 export type Trip = { to: number; speed: number }
 
-/** One step toward another hour, for the words under the line. It passes through
- * the whole sky on the way, slowest while the sun crosses the horizon, and can
+/** One step toward another hour, when the sun is sent down or called up. It passes
+ * through the whole sky on the way, slowest while the sun crosses the horizon, and can
  * be turned back at any point without a jolt. */
 export function travel(trip: Trip, hour: number, seconds: number) {
   const left = trip.to - hour

@@ -1,20 +1,20 @@
 import { useEffect, useRef } from 'react'
 
 type Props = {
-  /** The section it lives over. */
-  within?: string
-  className?: string
+  /** The id of the section it lives over. */
+  within: string
+  className: string
   /** How much of the way it moves each frame. 1 stays exactly under the pointer. */
   glide?: number
 }
 
 /**
- * A soft sumi ink-dab cursor, active only while the pointer is over the hero.
+ * A cursor of our own, active only while the pointer is over one section.
  * Follows the pointer with a whisper of lag (like a brush gliding), shrinks on
  * press, and hides the native cursor. Fine pointers only — touch/coarse devices
  * keep their normal behaviour untouched. The koi pond uses it to hold food.
  */
-export function InkCursor({ within = 'hero', className = 'ink-cursor', glide = 0.5 }: Props) {
+export function InkCursor({ within, className, glide = 0.5 }: Props) {
   const dabRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

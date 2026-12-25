@@ -4,7 +4,7 @@ import { useFBO } from '@react-three/drei'
 import * as THREE from 'three'
 import { WaterSurface, waterUniforms } from './water/WaterSurface'
 import { FIREFLIES, pondFragment } from './water/pondFragment'
-import type { PondLight } from './daylight'
+import { orbPlace, type PondLight } from './daylight'
 import { baseVertex } from '../hero/fluid/shaders'
 import { inkConfig } from '../hero/fluid/inkConfig'
 
@@ -45,6 +45,7 @@ export function PondWater({ epoch, light, surfaceRef }: Props) {
     floorDepth: { value: inkConfig.depth.floor },
     eye: { value: new THREE.Vector3(0.5, 0.5, inkConfig.depth.eyeHeight) },
     sunDirection: { value: new THREE.Vector3(0, 0, 1) },
+    orb: { value: new THREE.Vector4() },
     // The light hands its own colours to the shader, so nothing is copied.
     ...Object.fromEntries((['sun', 'sky', 'zenith', 'glow', 'shallow', 'deep', 'foam'] as const).map(name => [name, { value: [0, 0, 0] }])),
     mirror: { value: 0 }, mist: { value: 0 }, night: { value: 0 }, reach: { value: 1 },
@@ -84,6 +85,8 @@ export function PondWater({ epoch, light, surfaceRef }: Props) {
     u.clipToWorld.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
     for (const name of ['sun', 'sky', 'zenith', 'glow', 'shallow', 'deep', 'foam', 'mirror', 'mist', 'night', 'reach'] as const) u[name].value = now[name]
     u.sunDirection.value.set(...now.slope, 1).normalize()
+    const { left, top } = orbPlace(now.orb, width / height)
+    u.orb.value.set(left, 1 - top, now.orb.sun, now.orb.moon)
     water.render(gl, material, dt, u.floorDepth.value, u.sunDirection.value, now.night)
     if (now.night > 0.6) driftFireflies(u.fireflies.value, u.waveTime.value, width / height)
     gl.setRenderTarget(previousTarget)

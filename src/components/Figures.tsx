@@ -5,7 +5,7 @@ export type Figure = { value: string; label: string; href?: string }
 type FiguresProps = {
   stats: readonly Figure[]
   /** "ledger": a row of figures under a strong rule (Education, Recognition,
-   *  /startups). "margin": a stacked list in the Experience rail. */
+   *  /startups). "margin": the smaller set in Experience. */
   variant?: 'ledger' | 'margin'
   className?: string
 }

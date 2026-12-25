@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Reveal } from '../components/ui/Reveal'
 import { CvMenu } from '../components/CvMenu'
 import { profile } from '../data/profile'
@@ -24,15 +24,35 @@ function CopyEmail() {
   )
 }
 
-export function ContactSection() {
+type Props = {
+  /** The kanji in the label, which the ink also gathers into. */
+  mark?: string
+  label?: string
+  /** The last button. */
+  last?: ReactNode
+  /** The headline, written in ink. */
+  children?: ReactNode
+}
+
+/** The band both pages end on. The defaults are the home page's. */
+export function ContactSection({
+  mark = '結',
+  label = 'Contact',
+  last = <CvMenu variant="button" />,
+  children = (
+    <>
+      Open to roles where <em>ownership</em> matters.
+    </>
+  ),
+}: Props) {
   return (
     <section id="contact" className="section section--alt ink-stage">
       <div className="contact-inner">
         <Reveal>
-          <div className="section-kicker">結 — Contact</div>
+          <div className="section-kicker">{mark} — {label}</div>
         </Reveal>
-        <InkWriting className="contact-title" from="結">
-          Open to roles where <em>ownership</em> matters.
+        <InkWriting className="contact-title" from={mark}>
+          {children}
         </InkWriting>
         <Reveal delay={0.1} className="contact-actions-layer">
           <div className="contact-actions">
@@ -45,7 +65,7 @@ export function ContactSection() {
             <a className="btn btn--ghost" href={profile.links.github} target="_blank" rel="noopener noreferrer">
               GitHub
             </a>
-            <CvMenu variant="button" />
+            {last}
           </div>
         </Reveal>
         <Reveal delay={0.12}>

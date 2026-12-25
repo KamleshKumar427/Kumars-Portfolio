@@ -1011,74 +1011,6 @@ html.lenis body {
   background: radial-gradient(120% 95% at 32% 28%, #14161b 0%, #0f1115 58%, #0b0d10 100%);
 }
 
-/* Still frames from the live ink for reduced motion and unavailable WebGL.
-   The temporary placeholder while the simulation loads needs neither image. */
-#hero .hero-fluid.is-still::after {
-  content: '';
-  position: absolute;
-  left: 64%;
-  top: 50%;
-  translate: -50% -50%;
-  width: min(60vw, 106svh);
-  aspect-ratio: 1;
-  background: url('/images/hero/marble-light.webp') center / contain no-repeat;
-  mix-blend-mode: multiply;
-  mask-image: radial-gradient(closest-side, black 80%, transparent);
-}
-[data-theme='dark'] #hero .hero-fluid.is-still::after {
-  background-image: url('/images/hero/marble-dark.webp');
-  mix-blend-mode: screen;
-}
-@media (max-width: 980px) {
-  #hero .hero-fluid.is-still::after {
-    left: 50%;
-    top: 72%;
-    width: min(100vw, max(190px, 53svh - 110px));
-    rotate: 18deg;
-  }
-}
-
-/* ── Ink-dab cursor (hero only, fine pointers) ──────────────────── */
-.ink-cursor {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 2;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform;
-  transition: opacity var(--t-base) var(--ease), width 160ms var(--ease),
-    height 160ms var(--ease);
-  background: radial-gradient(
-    circle at 50% 44%,
-    color-mix(in srgb, var(--ink) 92%, transparent) 0%,
-    color-mix(in srgb, var(--ink) 80%, transparent) 38%,
-    color-mix(in srgb, var(--ink) 34%, transparent) 64%,
-    transparent 76%
-  );
-  box-shadow: 0 0 9px 0 color-mix(in srgb, var(--ink) 22%, transparent);
-}
-.ink-cursor.is-visible {
-  opacity: 0.92;
-}
-.ink-cursor.is-pressed {
-  width: 16px;
-  height: 16px;
-  opacity: 1;
-}
-.hero.ink-cursor-on,
-.hero.ink-cursor-on *,
-.hero.ink-cursor-on .hero-fluid {
-  cursor: none;
-}
-.hero.ink-cursor-on :is(button, a),
-.hero.ink-cursor-on :is(button, a) * {
-  cursor: pointer;
-}
-
 .hero-frame {
   display: none;
 }
@@ -1168,34 +1100,6 @@ html.lenis body {
   font-style: normal;
   font-weight: 700;
   color: var(--accent);
-}
-#hero {
-  --letter-shadow: rgb(25 39 32 / 25%);
-  --letter-rim: rgb(255 255 255 / 40%);
-}
-[data-theme='dark'] #hero {
-  --letter-shadow: rgb(37 40 44 / 78%);
-  --letter-rim: rgb(248 238 218 / 25%);
-}
-#hero .hero-name {
-  position: relative;
-  isolation: isolate;
-  /* Keep the letter edges visible when bright ink passes underneath. */
-  text-shadow: 0 -0.7px 0 var(--letter-rim), 0 0 .04em var(--paper-3), 0 0 .10em var(--paper-3);
-}
-.hero-name-shadow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  color: var(--letter-shadow);
-  text-shadow: none;
-  transform: translate(.055em, .14em);
-  filter: blur(.062em);
-  pointer-events: none;
-  user-select: none;
-}
-#hero :is(.hero-role, .hero-scroll-label, .scene-eyebrow) {
-  text-shadow: 0 0 2px var(--paper-3), 0 0 5px var(--paper-3), 1px 5px 5px var(--letter-shadow);
 }
 .hero-role {
   font-size: clamp(1.05rem, 2.2vw, 1.35rem);
@@ -1324,55 +1228,175 @@ html.lenis body {
 }
 
 
-.ink-note {
-  position: absolute;
-  z-index: 5;
-  left: var(--rail);
-  bottom: clamp(16px, 3vh, 28px);
+/* ── One line ── the name stands on a line that crosses the whole screen and
+   makes a picture on the right (hero/oneLine.ts draws it on the canvas, in the
+   place of .hero-drawing). */
+.hero--line {
+  height: auto;
+  min-height: max(620px, 100svh);
+  background: var(--paper);
 }
-.ink-note-trigger {
+.hero-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hero-layout {
+  position: relative;
+  width: 100%;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 48px var(--gutter) 0;
   display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: clamp(8px, 2vw, 32px);
+}
+.hero-layout .hero-id {
+  align-self: end;
+  padding-bottom: clamp(36px, 6svh, 60px);
+}
+.hero-layout .hero-name em {
+  display: block;
+}
+.hero-drawing {
+  /* The box in hero/drawings.ts, without the empty strip on top. */
+  aspect-ratio: 1000 / 540;
+  width: min(100% + 72px, max(340px, (100svh - 400px) * 1.85));
+  align-self: end;
+  justify-self: center;
+  margin-right: -72px;
+  cursor: pointer;
+}
+.hero-stories {
+  grid-column: 2;
+  padding-top: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.hero-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+.hero-tab {
+  position: relative;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 500;
   color: var(--text-2);
+  transition: color var(--t-fast) var(--ease);
 }
-.ink-note-trigger:hover,
-.ink-note-trigger[aria-expanded='true'] {
-  color: var(--accent);
-  background: var(--card);
-}
-.ink-note-panel {
+/* The gaps between the labels are part of them, so a short one is easy to tap. */
+.hero-tab::before {
+  content: '';
   position: absolute;
-  bottom: calc(100% + 4px);
+  inset: 0 -11px;
+}
+.hero-tab:hover,
+.hero-tab[aria-pressed='true'] {
+  color: var(--text);
+}
+/* The drawing on show, underlined. While they move on by themselves the red
+   fills it, like the Projects tabs. */
+.hero-tab[aria-pressed='true']::after,
+.hero-tab-progress {
+  content: '';
+  position: absolute;
   left: 0;
-  width: min(28ch, calc(100vw - 2 * var(--gutter)));
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--separator);
-  background: var(--card);
-  color: var(--text-body);
-  box-shadow: var(--shadow-1);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  font-size: 1rem;
+  right: 0;
+  bottom: 9px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--seal);
+}
+.hero-tab[aria-pressed='true']:has(.hero-tab-progress)::after {
+  background: var(--separator-strong);
+}
+.hero-tab-progress {
+  z-index: 1;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: lab-tab-fill linear forwards;
+}
+.hero-captions {
+  display: grid;
+}
+.hero-caption {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  max-width: 37em;
+  font-size: var(--fs-read-lg);
   line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--text-body);
+  transition: color var(--t-fast) var(--ease);
 }
-@media (max-width: 900px) {
-  .ink-note { left: auto; right: calc(var(--gutter) + 72px); }
-  .ink-note-panel { left: auto; right: 0; }
+.hero-caption.is-on {
+  visibility: visible;
+  animation: hero-copy-in 520ms var(--ease) both;
 }
-@media (max-width: 640px) {
-  .ink-note { right: var(--gutter); }
-  .ink-note-panel { bottom: calc(100% + 16px); }
+/* Plain text until you point at it: then an underline, and a red arrow at the
+   end of the sentence. The arrow always has its place, so nothing moves. */
+.hero-caption-text {
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 5px;
+  transition: text-decoration-color var(--t-fast) var(--ease);
+}
+.hero-caption-arrow {
+  position: relative;
+  top: -4px;
+  color: var(--seal);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease), top var(--t-fast) var(--ease);
+}
+.hero-caption:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+.hero-caption:is(:hover, :focus-visible) .hero-caption-text {
+  text-decoration-color: currentColor;
+}
+.hero-caption:is(:hover, :focus-visible) .hero-caption-arrow {
+  top: 0;
+  opacity: 1;
+}
+/* A finger can't point, so there the arrow is always on. */
+@media (hover: none) {
+  .hero-caption-arrow {
+    top: 0;
+    opacity: 1;
+  }
+}
+/* No room beside the caption, whose arrow already points down. */
+@media (max-width: 1100px), (max-height: 940px) {
+  .hero--line .hero-scroll { display: none; }
+}
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .hero-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 80px 24px;
+  }
+  .hero-layout .hero-id {
+    padding-bottom: clamp(12px, 4svh, 40px);
+  }
+  .hero-layout .hero-name em {
+    display: inline;
+  }
+  .hero-drawing {
+    justify-self: center;
+    margin-right: 0;
+    width: min(100% + 24px, max(260px, (100svh - 400px) * 1.85));
+  }
+  .hero-stories {
+    grid-column: 1;
+    padding-top: 18px;
+    gap: 6px;
+  }
 }
 
-/* Stays on the right where it has always sat; the prominence comes from the
-   label weight and the falling drop below, not from moving it. */
 .hero-scroll {
   pointer-events: auto;
   display: inline-flex;
@@ -1453,7 +1477,7 @@ html.lenis body {
 }
 
 /* ════════════════════════════════════════════════════════════════
-   INK PICKER — vertical palette on the right edge (hero + /startups)
+   INK PICKER — vertical palette on the right edge (/startups)
    ════════════════════════════════════════════════════════════════ */
 /* The ink dock. The hint and the swatches travel together so the instruction
    always sits with the control it describes — they used to sit on opposite
@@ -1489,7 +1513,6 @@ html.lenis body {
    this reads as a real material rather than a tinted box. No `isolation` here
    or on anything between this and the canvas — isolation makes an element a
    backdrop root, which would leave the blur nothing to sample. */
-.ink-picker,
 .startup-inkpicker {
   position: relative;
   display: flex;
@@ -1508,7 +1531,6 @@ html.lenis body {
 /* 1px gradient rim, masked to the edge only: catches hard at the top-left,
    vanishes across the face, returns softly bottom-right. That asymmetry is
    what makes a surface read as having real thickness. */
-.ink-picker::before,
 .startup-inkpicker::before {
   content: '';
   position: absolute;
@@ -1638,7 +1660,6 @@ html.lenis body {
     text-align: left;
     max-width: none;
   }
-  .ink-picker,
   .startup-inkpicker {
     flex-direction: row;
   }
@@ -1657,7 +1678,6 @@ html.lenis body {
      is child-scoped deliberately: `.startup-hero-overlay` is re-declared later
      in this file with the `padding` SHORTHAND, which would otherwise reset this
      bottom padding no matter what it is set to here. */
-  .hero > .scene-overlay,
   .startup-hero > .startup-hero-overlay {
     padding-bottom: 104px;
   }
@@ -1671,7 +1691,6 @@ html.lenis body {
   .ink-dock-hint {
     font-size: 0.6875rem;
   }
-  .ink-picker,
   .startup-inkpicker {
     gap: 10px;
     padding: 7px 10px;
@@ -1721,6 +1740,12 @@ html.lenis body {
 .section {
   padding: clamp(72px, 11vh, 140px) 0;
   border-top: 1px solid var(--line);
+}
+/* Links stop short of the header. */
+.section[id],
+.work-row,
+.degree {
+  scroll-margin-top: 64px;
 }
 .section--alt {
   background: var(--alt-fill);
@@ -1898,27 +1923,32 @@ html.lenis body {
    WORK
    ════════════════════════════════════════════════════════════════ */
 .work-row {
+  --col-gap: clamp(40px, 5vw, 64px);
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  gap: 56px;
-  padding: 46px 20px;
   border-top: 1px solid var(--line);
-  text-decoration: none;
   color: inherit;
   align-items: start;
-  border-radius: 3px;
-  transition: background 0.25s, box-shadow 0.25s;
-}
-.work-row--link {
   position: relative;
-  padding-right: 60px;
+  isolation: isolate;
 }
 .work-row:last-child {
   border-bottom: 1px solid var(--line);
 }
-.work-row:hover {
+/* The light on the job being read (is-lit, see useReading): a little wider than
+   the row, so the text inside stays on the page's own edges. */
+.work-row::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -20px;
+  border-radius: 3px;
   background: var(--hover);
   box-shadow: inset 3px 0 0 var(--seal);
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+}
+.work-row.is-lit::before {
+  opacity: 1;
 }
 /* The row's link covers the whole row; anything interactive inside sits
    above it (see WorkSection). */
@@ -1936,8 +1966,8 @@ html.lenis body {
 }
 .work-row-arrow {
   position: absolute;
-  right: 22px;
-  top: 46px;
+  right: 0;
+  top: 84px;
   font-family: var(--font-mono);
   font-size: 22px;
   line-height: 1;
@@ -1947,17 +1977,14 @@ html.lenis body {
   transition: opacity 0.25s, transform 0.25s var(--ease);
   pointer-events: none;
 }
-.work-row--link:hover .work-row-arrow {
+.work-row--link.is-lit .work-row-arrow {
   opacity: 1;
   transform: translateX(0);
 }
-/* The rail: number, dates, then the role's figures as margin notes. */
-.work-rail,
-.work-id {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
+/* One grid for the whole row: the pieces below are its children. */
+.work-body {
+  display: contents;
+  --point-gap: 1.05rem;
 }
 .work-num {
   font-family: var(--font-serif);
@@ -1968,17 +1995,14 @@ html.lenis body {
 }
 .work-meta {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  column-gap: 28px;
   font-family: var(--font-mono);
   font-size: var(--fs-label);
   letter-spacing: var(--track-label);
   color: var(--ink2);
   line-height: 1.9;
   white-space: nowrap;
-}
-.work-body {
-  min-width: 0;
-  --point-gap: 1.05rem;
 }
 .work-kicker {
   font-family: var(--font-mono);
@@ -2018,14 +2042,19 @@ html.lenis body {
   max-width: var(--measure);
 }
 .work-body .work-point {
-  max-width: var(--measure);
+  max-width: 37em;
   gap: 10px;
-  font-size: var(--fs-read-lg);
+  font-size: var(--fs-read);
+  text-wrap: pretty;
   color: var(--text-body);
 }
 .work-body .work-point::before {
   font-size: var(--fs-label);
   line-height: calc(var(--fs-read-lg) * 1.6);
+}
+.work-body .work-summary {
+  max-width: 36em;
+  text-wrap: pretty;
 }
 .work-body .rich-strong {
   font-weight: 600;
@@ -2043,6 +2072,75 @@ html.lenis body {
 .work-points-wrap {
   margin-bottom: 20px;
 }
+.work-reading {
+  min-width: 0;
+}
+/* The drawing that acts out the point with the filled ◆ (src/work). It has no
+   frame: it stands on the page like the hero's. With no room beside the points
+   it goes on top and stays there, on a strip of the page's own colour, while
+   the points scroll past under it. */
+.work-side {
+  display: contents;
+}
+@property --ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+.work-stage {
+  container-type: inline-size;
+  pointer-events: none; /* a click still opens the row's link */
+  position: sticky;
+  top: 56px;
+  z-index: 1;
+  margin: 0 -8px 14px;
+  padding: 12px 8px 0;
+  background: var(--ground);
+  box-shadow: 0 10px 10px var(--ground);
+}
+@media (max-height: 620px) {
+  .work-stage { position: static; }
+}
+.work-stage svg {
+  display: block;
+  width: 100%;
+  max-width: 272px;
+  margin: 0 auto;
+  overflow: visible; /* some parts slide in from past the edge */
+  font-size: 13px;
+  fill: var(--ink2);
+  animation: hero-copy-in 320ms var(--ease) both;
+}
+/* Drawn at 300 wide and scaled up, so the bigger the drawing, the smaller its
+   labels and lines are set: on screen they stay the size of the text. */
+@container (min-width: 300px) {
+  .work-stage svg { font-size: 11.5px; --line-w: 1.45; }
+}
+@container (min-width: 370px) {
+  .work-stage svg { font-size: 10.5px; --line-w: 1.3; }
+}
+.work-stage :is(.s-ink, .s-thin, .s-box, .s-redline, .s-redbox) {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: var(--line-w, 1.75);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.work-stage .s-thin { stroke: color-mix(in srgb, var(--ink) 32%, var(--card)); }
+.work-stage .s-dash { stroke-dasharray: 3 5; }
+.work-stage .s-box { fill: var(--card); }
+.work-stage :is(.s-redline, .s-redbox) { stroke: var(--seal); }
+.work-stage .s-redbox { fill: color-mix(in srgb, var(--seal) 16%, var(--card)); }
+.work-stage .s-soft { fill: color-mix(in srgb, var(--ink) 13%, var(--card)); }
+.work-stage .s-mid { fill: color-mix(in srgb, var(--ink) 45%, var(--card)); }
+.work-stage :is(.s-fill, .s-b) { fill: var(--ink); }
+.work-stage :is(.s-red, .s-r) { fill: var(--seal); }
+.work-stage :is(.s-b, .s-r, .s-on) { font-weight: 600; }
+.work-stage .s-on { fill: var(--card); }
+.work-stage .big { font-size: 1.35em; }
+.work-stage .s-inverse { stroke: var(--card); }
+.work-stage .s-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.96em; fill: var(--ink); }
+.work-stage .s-cursor { fill: var(--ink); stroke: var(--card); stroke-width: 1.25; }
 .work-points-wrap .work-points {
   gap: var(--point-gap);
   margin-bottom: 0;
@@ -2102,24 +2200,146 @@ html.lenis body {
   font-weight: 650;
   color: var(--ink);
 }
+/* Experience: the lead on its own line, so four leads tell the whole job. */
+.work-body .work-point-label {
+  display: block;
+  font-size: var(--fs-read-lg);
+  line-height: 1.6;
+}
+.work-body .work-point.is-on::before {
+  content: '◆';
+}
 .work-point::before {
   content: '◇';
   color: var(--seal);
   flex-shrink: 0;
 }
 
+/* From here up, two columns that share their edges all the way down. The words
+   lead, on three fifths; the dates, the figures and the drawing support them. */
+@media (min-width: 901px) {
+  .work-row,
+  .work-show {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: var(--col-gap);
+  }
+  .work-row {
+    padding: 44px 0 40px;
+  }
+  .work-id {
+    display: contents;
+  }
+  .work-kicker {
+    grid-area: 1 / 1;
+  }
+  .work-meta {
+    grid-area: 1 / 2;
+    column-gap: 14px;
+  }
+  @media (min-width: 1101px) {
+    .work-meta {
+      justify-content: space-between;
+      letter-spacing: 0.04em; /* keeps the longest dates and place on one line */
+    }
+  }
+  .work-kicker,
+  .work-meta {
+    align-self: baseline;
+  }
+  /* The number stands before the title the way 選 stands before Experience. */
+  .work-num,
+  .work-title {
+    grid-area: 2 / 1 / auto / -1;
+    align-self: baseline;
+    font-size: clamp(1.75rem, 2.9vw, 2.1rem);
+  }
+  .work-title {
+    padding-left: 1.6em;
+    margin-bottom: 18px;
+  }
+  .work-summary {
+    grid-area: 3 / 1;
+  }
+  .work-figures {
+    grid-area: 3 / 2;
+  }
+  .work-points-wrap,
+  .work-body .tags {
+    grid-column: 1 / -1;
+  }
+  .work-show {
+    display: grid;
+  }
+  .work-side,
+  .work-reading {
+    grid-row: 1;
+  }
+  /* The drawing glides down its half to stand next to its point: --at runs
+     from 0 to 1. Sticky, so it stays on screen as long as its job does. */
+  .work-side {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+  }
+  .work-side::before,
+  .work-side::after {
+    content: '';
+    flex: var(--at) 0 0px;
+    transition: flex-grow 0.8s var(--ease);
+  }
+  .work-side::after {
+    flex-grow: calc(1 - var(--at));
+  }
+  .work-side .work-stage {
+    position: sticky;
+    top: 80px;
+    bottom: 24px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .work-side .work-stage svg {
+    max-width: none;
+  }
+  /* The figures: one row, a rule over each, like a ledger. */
+  .work-figures.figures--margin {
+    display: grid;
+    grid-template-columns: repeat(var(--figures-n), minmax(min-content, 1fr));
+    gap: 18px;
+    margin: 6px 0 24px;
+    border: 0;
+  }
+  .work-figures .figure {
+    border: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .work-figures.figures--margin .figure-value {
+    font-size: clamp(1.0625rem, 1.85vw, 1.1875rem);
+  }
+}
+
 /* Tablets and phones: one column. Number and dates sit side by side on top,
    then company, title and summary, and only then the figures: read first,
    "Core Team Member" passed for the job title. */
 @media (max-width: 900px) {
+  /* Here the row carries the light itself, so the pinned strip can match it. */
   .work-row {
+    --ground: var(--alt-fill);
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
     padding: 36px 16px;
+    background: var(--ground);
+    transition: --ground 0.45s var(--ease);
   }
-  .work-rail,
-  .work-body { display: contents; }
-  .work-id { margin-bottom: 22px; }
+  .work-row.is-lit {
+    --ground: color-mix(in srgb, var(--card) 60%, var(--alt-fill));
+  }
+  .work-row::before {
+    z-index: 2; /* the red edge runs past the strip */
+    inset: 0;
+    background: none;
+    pointer-events: none;
+  }
   .work-figures { order: 1; }
   .work-points-wrap,
   .work-body .tags { order: 2; }
@@ -2131,9 +2351,12 @@ html.lenis body {
     right: 16px;
   }
   .work-id {
-    flex-direction: row;
-    align-items: flex-start;
+    display: flex;
     gap: 20px;
+    margin-bottom: 22px;
+  }
+  .work-meta {
+    flex-direction: column;
   }
   .work-figures.figures--margin {
     display: grid;
@@ -2144,8 +2367,8 @@ html.lenis body {
 }
 @media (max-width: 640px) {
   /* The arrow sits beside the dates. Only that line needs to reserve its width. */
-  .work-row { padding-inline: 8px; }
-  .work-row-arrow { right: 8px; }
+  .work-row { margin-inline: -8px; padding-inline: 16px; }
+  .work-row-arrow { right: 16px; }
   .work-id { padding-inline-end: 28px; }
 }
 
@@ -2705,29 +2928,6 @@ a.lab-card:hover {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: clamp(20px, 3vw, 38px);
 }
-.edu-school {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.9375rem;
-  color: var(--ink2);
-}
-.edu-logo {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-[data-theme='dark'] .edu-logo--mono {
-  filter: invert(1) brightness(1.15);
-}
-.edu-note {
-  font-size: var(--fs-read);
-  line-height: 1.6;
-  color: var(--text-body);
-  max-width: 34em;
-}
 .skills {
   display: flex;
   flex-direction: column;
@@ -2857,22 +3057,79 @@ a.lab-card:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: calc(100svh - 110px);
+  min-height: calc(100svh - 150px);
   padding: 0 var(--gutter);
   text-align: center;
 }
 
 .footer {
-  padding: 0 0 28px;
+  padding: 44px 0 32px;
 }
-/* The sign-off sits above the rule, centred. */
+/* The sign-off: words standing on a line, like the hero's drawings. The heart
+   is at the centre of the page, and the line fades out evenly on both sides. */
 .footer-credit {
-  margin: 0;
-  padding: 0 var(--gutter) 24px;
-  text-align: center;
-  font-size: 12.5px;
+  --line: var(--hairline-strong);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  white-space: nowrap;
   color: var(--text-2);
 }
+.footer-credit > span {
+  padding-bottom: 9px;
+  border-bottom: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--line) 60%) 1;
+}
+.footer-credit > span:first-child {
+  text-align: right;
+}
+.footer-credit > span:last-child {
+  border-image-source: linear-gradient(270deg, transparent, var(--line) 60%);
+}
+.footer-credit strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.footer-credit svg {
+  display: block;
+  width: 56px;
+  overflow: visible;
+}
+.footer-credit path {
+  fill: none;
+  stroke: url(#footer-heart);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+.footer-credit stop { stop-color: var(--line); }
+.footer-credit stop:nth-child(2),
+.footer-credit stop:nth-child(3) { stop-color: var(--seal); }
+/* The heart is drawn by the last bit of scroll. Elsewhere it is just there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .footer { view-timeline: --foot; }
+    .footer-credit path {
+      animation: footer-heart linear both;
+      animation-timeline: --foot;
+      animation-range: entry 35% entry 92%;
+    }
+  }
+}
+@keyframes footer-heart {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (max-width: 480px) {
+  .footer-credit { font-size: 12.5px; }
+  .footer-credit svg { width: 46px; }
+}
+
 /* The visit count sits beside the copyright, in the same quiet grey, with a
    middot between them. It appears only once the number has arrived, so the
    line never reserves space for something that may not come. */
@@ -2882,12 +3139,10 @@ a.lab-card:hover {
   opacity: 0.6;
 }
 
-/* The rule, then the copyright centred under it. */
 .footer-inner {
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: 24px var(--gutter) 0;
-  border-top: 1px solid var(--separator);
+  padding: 16px var(--gutter) 0;
   text-align: center;
   font-size: 12.5px;
   color: var(--text-2);
@@ -2990,27 +3245,17 @@ a.lab-card:hover {
   position: sticky;
   inset: auto;
   top: calc(max(16px, env(safe-area-inset-top)) + 56px * var(--pond-nav-opacity, 0));
-  width: min(100%, 424px);
+  width: fit-content;
   margin-left: auto;
-  padding: 10px 8px 6px 18px;
   display: flex;
-  align-items: center;
   color: #fff;
-  background: rgba(8, 28, 38, 0.5);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  border-radius: var(--r-lg);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  background: rgba(8, 28, 38, 0.46);
+  border-radius: 999px;
   pointer-events: auto;
   cursor: default;
 }
 .pond-controls button { cursor: pointer; }
-.pond-controls button:focus-visible,
-.pond-sky:has(input:focus-visible) .pond-arc {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-  border-radius: var(--r-sm);
-}
+.pond-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .pond-play,
 .shore-sound button {
   display: grid;
@@ -3021,93 +3266,80 @@ a.lab-card:hover {
   color: #fff;
   transition: background-color var(--t-fast) var(--ease);
 }
-.pond-play { margin-left: 10px; }
 .pond-play:hover,
 .shore-sound button:hover { background: rgba(255, 255, 255, 0.14); }
 .pond-play svg,
 .shore-sound svg { width: 20px; height: 20px; }
 
-/* The sky as a line: the sun over the horizon, the moon under it. */
-.pond-sky { position: relative; flex: 1; min-width: 0; }
-.pond-arc {
-  --rise: 15px;
-  position: relative;
-  height: 48px;
+/* The sun in the water, or the moon. The shader paints it; this is its handle. */
+.pond-orb {
+  position: absolute;
+  left: var(--left, 50%);
+  top: var(--top, 30%);
+  z-index: 4;
+  opacity: max(var(--sun, 1), var(--moon, 0));
+  color: #fff;
+}
+.pond-orb button {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  margin: -44px;
+  border-radius: 50%;
   cursor: grab;
   touch-action: pan-y;
 }
-.pond-arc:active { cursor: grabbing; }
-.pond-arc svg {
-  position: absolute;
-  inset: calc(50% - var(--rise)) 0;
-  width: 100%;
-  height: calc(2 * var(--rise));
-  overflow: visible;
-}
-.pond-arc path { stroke: #fff; vector-effect: non-scaling-stroke; }
-.pond-horizon { stroke-width: 1; opacity: 0.28; }
-.pond-way { stroke-width: 1.5; stroke-linecap: round; opacity: 0.62; }
-.pond-sun {
-  position: absolute;
-  left: calc(var(--at, 0.3) * 100%);
-  top: calc(50% - var(--high, 1) * var(--rise));
-  width: 22px;
-  height: 22px;
-  margin: -11px;
-  opacity: var(--there, 1);
-}
-.pond-sun i { position: absolute; inset: 0; border-radius: 50%; }
-.pond-sun i:first-child {
-  background: #ffbd4a;
-  box-shadow: 0 0 0 5px rgba(255, 189, 74, 0.24), 0 0 20px 4px rgba(255, 189, 74, 0.4);
-  opacity: clamp(0, (0.66 - var(--night, 0)) * 6, 1);
-}
-.pond-sun i:last-child {
-  inset: 1px;
-  background: radial-gradient(circle at 72% 34%, #20344f 54%, transparent 57%), #eaf0fb;
-  box-shadow: 0 0 0 5px rgba(214, 226, 248, 0.14);
-  opacity: clamp(0, (var(--night, 0) - 0.34) * 6, 1);
-}
-/* Arrows on both sides of the sun: it slides either way. */
-.pond-sun::before,
-.pond-sun::after {
+.pond-orb button:active { cursor: grabbing; }
+.pond-orb button:focus-visible,
+.pond-orb:has(input:focus-visible) button { outline: 2px solid #fff; outline-offset: -2px; }
+/* Without live water there is nothing to mirror it. */
+.pond-orb[data-drawn] button::before {
   content: '';
   position: absolute;
-  top: 7px;
-  width: 8px;
-  height: 8px;
+  inset: 14px;
+  border-radius: 50%;
+  background: #ffe3ab;
+  box-shadow: 0 0 34px 8px rgba(255, 214, 150, 0.45);
+}
+.pond-orb[data-drawn][data-moon] button::before { background: #dfe8f6; box-shadow: 0 0 34px 6px rgba(200, 216, 245, 0.28); }
+/* Arrows on both sides: it slides either way. */
+.pond-orb::before,
+.pond-orb::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  width: 10px;
+  height: 10px;
   border: solid #fff;
   border-width: 2px 2px 0 0;
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--t-base) var(--ease);
 }
-.pond-sun::before { right: calc(100% + 8px); rotate: -135deg; }
-.pond-sun::after { left: calc(100% + 8px); rotate: 45deg; }
-.pond-sky[data-hint] .pond-sun::before,
-.pond-sky[data-hint] .pond-sun::after { opacity: 1; animation: pond-nudge 1.8s var(--ease) infinite; }
-.pond-arc:hover .pond-sun::before,
-.pond-arc:hover .pond-sun::after { opacity: 1; }
+.pond-orb::before { right: 50px; rotate: -135deg; }
+.pond-orb::after { left: 50px; rotate: 45deg; }
+.pond-orb[data-hint]::before,
+.pond-orb[data-hint]::after { opacity: 1; animation: pond-nudge 1.8s var(--ease) infinite; }
+.pond-orb:hover::before,
+.pond-orb:hover::after { opacity: 1; }
 @keyframes pond-nudge { 50% { opacity: 0.3; } }
-/* Each word is centred under its own hour: six, noon, six and midnight. */
-.pond-parts {
+/* First what to do with it, then the hour it has been put at. */
+.pond-orb-word {
+  position: absolute;
+  top: 52px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  translate: -4.17% 0;
+  justify-items: center;
+  translate: -50% 0;
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
-.pond-parts button {
-  min-height: 32px;
-  border-radius: var(--r-sm);
-  color: rgba(255, 255, 255, 0.74);
-  font-size: 13px;
-  line-height: 1;
-  transition: color var(--t-fast) var(--ease);
-}
-.pond-parts button:hover { color: #fff; }
-.pond-parts button[aria-pressed='true'] { color: #fff; font-weight: 650; }
-@media (pointer: coarse) {
-  .pond-parts button { min-height: 44px; }
-  .pond-controls { padding-bottom: 0; }
-}
+/* On the same dark pill as the koi's names, so it reads over any of them. */
+.pond-orb-word > * { grid-area: 1 / 1; padding: 6px 13px; border-radius: 999px; background: rgba(8, 28, 38, 0.52); opacity: 0; transition: opacity var(--t-base) var(--ease); }
+.pond-orb[data-hint] .pond-orb-word span,
+.pond-orb:not([data-hint]):is(:hover, [data-held], [data-sent], :has(:focus-visible)) time { opacity: 1; }
 
 .koi-section .scene-overlay {
   max-width: none;
@@ -3134,10 +3366,6 @@ a.lab-card:hover {
 }
 @media (max-width: 560px) {
   .pond-cue { max-width: 26ch; }
-  .pond-controls { padding-left: 14px; padding-right: 4px; }
-  .pond-play { margin-left: 4px; }
-  /* Clear the sky line on a short phone. */
-  .koi-section .scene-overlay { padding-top: clamp(130px, 15.5vh, 148px); }
 }
 .pond-cue span,
 .pond-title {
@@ -3232,7 +3460,7 @@ a.lab-card:hover {
 @media (prefers-reduced-motion: reduce) {
   .pond-controls *,
   .koi-tag { transition: none; }
-  .pond-cue span, .pond-title, .pond-sky[data-hint] .pond-sun::before, .pond-sky[data-hint] .pond-sun::after { animation: none; }
+  .pond-cue span, .pond-title, .pond-orb[data-hint]::before, .pond-orb[data-hint]::after { animation: none; }
   /* The header fades in place here. Clear its full height as it returns. */
   .pond-controls {
     top: calc(max(16px, env(safe-area-inset-top)) + clamp(0px, 2800px * var(--pond-nav-opacity, 0), 56px));
@@ -3280,7 +3508,9 @@ a.lab-card:hover {
   transform: translateY(-50%);
   z-index: 1;
   font-size: clamp(8rem, 22vw, 19rem);
-  line-height: 0.85;
+  line-height: 1;
+  /* One column: wrapped, it would read 業起 from left to right. */
+  white-space: nowrap;
   font-weight: 300;
   writing-mode: vertical-rl;
   color: var(--text);
@@ -3420,10 +3650,44 @@ a.lab-card:hover {
   margin-bottom: 10px;
 }
 .startup-cards {
+  --ground: var(--paper);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: clamp(14px, 2vw, 20px);
   margin-top: 26px;
+}
+/* Beside the first two cards and above the last three: one large drawing that
+   acts out the card with the filled ◆ (src/work). */
+@media (min-width: 1101px) {
+  .startup-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .startup-card {
+    grid-column: span 2;
+  }
+  .startup-card:nth-child(-n + 3) {
+    grid-column: 4 / -1;
+  }
+  .startup-cards .work-stage {
+    grid-area: 1 / 1 / 3 / 4;
+    align-self: center;
+    position: static;
+    margin: 0;
+    padding: 0 12px 0 0;
+    background: none;
+    box-shadow: none;
+  }
+  .startup-cards .work-stage svg {
+    max-width: none;
+  }
+}
+@media (max-width: 1100px) {
+  .startup-cards .work-stage {
+    grid-column: 1 / -1;
+  }
+}
+.startup-card.is-on .startup-card-title span {
+  color: var(--seal);
 }
 .startup-card {
   padding: clamp(20px, 2.2vw, 26px);
@@ -3576,8 +3840,10 @@ a.lab-card:hover {
   width: 100%;
   height: clamp(230px, 30vw, 300px);
 }
+/* The certificates' own shape, so nothing of them is cut off. */
 .startup-fig-img--cert {
-  height: clamp(240px, 32vw, 340px);
+  height: auto;
+  aspect-ratio: 1600 / 1130;
 }
 
 /* ── 03 · SLUSH ── */
@@ -3631,8 +3897,7 @@ a.lab-card:hover {
   aspect-ratio: 3 / 4;
 }
 #slush .startup-fig-img--cert {
-  height: auto;
-  aspect-ratio: 1 / 1.32;
+  aspect-ratio: 1130 / 1600;
 }
 #slush .startup-fig figcaption {
   margin-top: 10px;
@@ -3985,15 +4250,13 @@ button.img-slot {
     -webkit-backdrop-filter: none;
   }
   .cv-menu-panel,
-  .ink-picker,
   .startup-inkpicker {
     background: var(--bg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     border: 1px solid var(--separator);
   }
-  .ink-picker::before,
-  .startup-inkpicker::before {
+    .startup-inkpicker::before {
     display: none;
   }
 }
@@ -4067,6 +4330,11 @@ button.img-slot {
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   pointer-events: none;
+  transition: opacity 0.3s;
+}
+/* It belongs to the photo, so it is gone while the photo is out as grains. */
+.is-scattered .portrait-tint {
+  opacity: 0;
 }
 /* On dark paper a light tint washes the suit out, so dark mode keeps it to
    a faint lift at the very edge. */
@@ -4303,6 +4571,7 @@ button.img-slot {
   text-wrap: balance;
 }
 .figure-label {
+  text-wrap: balance;
   font-size: var(--fs-label);
   text-transform: uppercase;
   color: var(--ink2);
@@ -4345,7 +4614,7 @@ button.img-slot {
   line-height: 1.4;
 }
 
-/* Margin: stacked notes in the Experience rail. */
+/* Margin: the smaller figures in Experience, each closed by a hairline. */
 .figures--margin {
   display: flex;
   flex-direction: column;
@@ -4383,7 +4652,163 @@ button.img-slot {
   }
 }
 
-/* ── Transcript slips (Education, Recognition) ──
+/* ── Education ── two cards that mirror each other, each under its city. The
+   rows are shared (subgrid), so every part starts level with its neighbour.
+   One line (hero/oneLine.ts) runs on from city to city, across the gap. */
+.degrees {
+  --between: 32px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--between);
+}
+.degree {
+  position: relative;
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+}
+.degree-city {
+  width: min(100%, 440px);
+  aspect-ratio: 1000 / 540;
+  margin: 0 auto 28px;
+}
+.degree-line {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  width: calc(100% + var(--between) / 2);
+  max-width: none;
+  height: 360px;
+  pointer-events: none;
+}
+/* The second city follows when the pen arrives from the first. */
+.degree + .degree .degree-line {
+  --after: 2;
+  left: calc(var(--between) / -2);
+}
+.degree-card {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  padding: 30px 32px 28px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-md);
+  background: var(--card);
+  box-shadow: var(--cert-shadow);
+}
+.degree-school {
+  font-size: clamp(1.5rem, 2.5vw, 1.875rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.degree-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+.degree-name {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.degree-period {
+  font-size: var(--fs-meta);
+  letter-spacing: 0.04em;
+  color: var(--ink2);
+}
+.degree .figures {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 24px 0 0;
+  padding: 20px 0;
+  border-block: 1px solid var(--hairline-strong);
+}
+.degree .figure {
+  padding: 0;
+  border: 0;
+}
+/* The lead figure is set in the seal, as in Experience. */
+.degree .figure-value {
+  color: var(--ink);
+}
+.degree .figure:first-child .figure-value,
+.degree .figure-link:hover .figure-value {
+  color: var(--seal);
+}
+.degree-part {
+  padding-top: 22px;
+}
+.degree-part-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.degree-part h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.degree-part p {
+  margin-top: 6px;
+  font-size: 1rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+  color: var(--text-body);
+}
+/* Courses read like a transcript: one to a line, two to a row. */
+.degree-courses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.degree-courses li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-wrap: balance;
+  color: var(--text-body);
+}
+@media (max-width: 900px) {
+  .degrees {
+    --between: 0px;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 56px;
+  }
+  .degree {
+    display: block;
+  }
+  .degree-card {
+    display: block;
+    padding: 24px 20px 20px;
+  }
+  .degree .figures {
+    grid-template-columns: repeat(3, min-content);
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .degree .figure-value {
+    font-size: 1.375rem;
+    white-space: nowrap;
+  }
+  .degree .figure-label {
+    letter-spacing: 0.02em;
+  }
+  .degree + .degree .degree-line {
+    --after: 0;
+  }
+}
+
+/* ── Transcript slips (Recognition) ──
    The story on the left; the figures on a "Record" slip on the right, read
    like a transcript: label, dotted leader, value. */
 .slip-item {
@@ -4410,12 +4835,6 @@ button.img-slot {
 .slip-main > .work-points,
 .slip-main > .proof-links {
   margin: 0;
-}
-.slip-period {
-  font-size: var(--fs-meta);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink2);
 }
 .slip-kicker {
   font-size: var(--fs-label);
@@ -4451,18 +4870,6 @@ button.img-slot {
 .slip-main .chip {
   white-space: nowrap;
 }
-.edu-courses {
-  align-items: center;
-  margin-top: 8px;
-}
-.edu-courses-label {
-  flex-basis: 100%;
-  font-size: var(--fs-label);
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--ink2);
-}
-
 /* The slip: a clean sheet laid on the page (the card surface, a firm
    hairline, a soft lift), the same object as the certification cards. A
    tinted fill here sat badly next to the page colour. */

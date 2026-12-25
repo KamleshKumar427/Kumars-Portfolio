@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { pigmentLoad } from './pigments'
-import { inkConfig, resolveSwatch } from './inkConfig'
-import { marbleFragment } from './marble'
+import { inkConfig } from './inkConfig'
 import {
   advectionFragment,
   baseVertex,
@@ -84,7 +83,6 @@ export class FluidSim {
 
   private materials: Record<string, THREE.ShaderMaterial> = {}
   private splatQueue: Splat[] = []
-  private openingUntil = 0
   /** Wall-clock end of a running wash in ms, or 0 when none (see clear). */
   private washUntil = 0
   private washLast = 0
@@ -381,43 +379,6 @@ export class FluidSim {
     this.disposeSet(prev)
   }
 
-  /** Paint directly into the two initial fields. From here on the opening
-   * ink is just another stroke, including when mixed, cleared or resized. */
-  marble(isDark: boolean, below: number | null) {
-    const aspect = this.width / this.height
-    const center = new THREE.Vector2(0.64, 0.5)
-    let span = Math.min(0.24 * aspect, 0.47)
-    if (below !== null) {
-      const dock = this.width <= inkConfig.compact.maxWidth ? 90 : 30
-      const gap = Math.max(0, this.height - below - dock)
-      if (gap < 110) return
-      center.set(0.51, (dock + 0.48 * gap) / this.height)
-      span = Math.min(0.44 * this.width, 0.57 * gap) / this.height
-    }
-    const [red, , gold, jade, lapis] = inkConfig.swatches.map(s => pigmentLoad(resolveSwatch(s, isDark).hex))
-    const m = new THREE.ShaderMaterial({
-      vertexShader: baseVertex,
-      fragmentShader: marbleFragment,
-      uniforms: {
-        center: { value: center },
-        tilt: { value: below === null ? 0.57 : 0.19 },
-        scale: { value: new THREE.Vector2(aspect / span, 1 / span) },
-        flow: { value: 0 },
-        lapis: { value: lapis },
-        jade: { value: jade },
-        gold: { value: gold },
-        red: { value: red },
-      },
-      depthTest: false,
-      depthWrite: false,
-    })
-    this.renderPass(m, this.dye.read)
-    m.uniforms.flow.value = this.velocity.read.height * span
-    this.renderPass(m, this.velocity.read)
-    m.dispose()
-    this.openingUntil = performance.now() + 5000
-  }
-
   private clearTarget(target: THREE.WebGLRenderTarget) {
     this.renderer.setRenderTarget(target)
     this.renderer.setClearColor(0x000000, 0)
@@ -486,7 +447,6 @@ export class FluidSim {
    * seeded bloom — a round drop rather than a length of stroke.
    */
   addSplat(x: number, y: number, dx: number, dy: number, point = false) {
-    this.openingUntil = 0
     this.splatQueue.push({ x, y, dx, dy, pigment: this.activePigment.clone(), point })
   }
 
@@ -577,10 +537,7 @@ export class FluidSim {
     // hero would stay frozen even after it gets a proper size.
     if (!this.supported || !this.dye) return
     if (this.washUntil) this.wash()
-    // Let visitors see the fine marbling before it disperses. Touching the
-    // water hands the brush the full flow immediately.
-    const opening = THREE.MathUtils.smoothstep(this.openingUntil - performance.now(), 0, 2000)
-    const clamped = Math.min(dt, 0.016666) * (1 - 0.72 * opening)
+    const clamped = Math.min(dt, 0.016666)
 
     // Curl
     const curlMat = this.materials.curl
@@ -775,7 +732,6 @@ export class FluidSim {
    */
   clear() {
     if (!this.supported || !this.dye) return
-    this.openingUntil = 0
     const now = performance.now()
     this.washUntil = now + WASH_SECONDS * 1000
     this.washLast = now

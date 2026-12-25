@@ -19,8 +19,12 @@ const WAVE = 0.9
 const AWAY = 1.05
 /** The last seconds of that: the grains thin out as the real thing comes in. */
 const LANDING = 0.26
-const MOST_WORDS = 45000
-const MOST_PICTURE = 26000
+/** The most grains, and the closest they sit, in px. Fine as dust, but enough
+ *  of them that the ink on the page stays as dense as it was. */
+const MOST_WORDS = 110000
+const MOST_PICTURE = 90000
+const FINEST_WORDS = 0.85
+const FINEST_PICTURE = 1.3
 
 const vertexSource = `#version 300 es
   layout(location=0) in vec4 seat; // x, y, size, luck
@@ -46,10 +50,10 @@ const vertexSource = `#version 300 es
     vec2 path = away/max(far, 1.0)*(50.0 + 150.0*luck) + vec2(cos(bend), sin(bend))*(45.0 + 75.0*other);
     vec2 at = seat.xy + path*out_;
     gl_Position = t < 0.0 ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at/size*vec2(2.0,-2.0) + vec2(-1.0,1.0), 0.0, 1.0);
-    gl_PointSize = pixel * seat.z * mix(1.0, 0.8 + 1.5*luck*luck, min(1.0, out_));
+    gl_PointSize = pixel * seat.z * mix(1.0, 0.68 + 0.35*luck*luck, min(1.0, out_));
     vec4 own = mix(was, becomes, smoothstep(0.0, 0.16, t));
     colour = own.rgb;
-    strength = own.a * smoothstep(0.0, 0.05, t) * mix(1.0, 0.4 + 0.6*luck, min(1.0, out_))
+    strength = own.a * smoothstep(0.0, 0.05, t) * mix(1.0, 0.55 + 0.35*luck, min(1.0, out_))
       * (1.0 - smoothstep(home - ${(LANDING * 0.6).toFixed(3)}, home, time));
   }`
 const fragmentSource = `#version 300 es
@@ -63,7 +67,13 @@ const fragmentSource = `#version 300 es
   }`
 
 type Word = { text: string; x: number; y: number; box: DOMRect; holder: Element; look: CSSStyleDeclaration }
-type Picture = { source: HTMLImageElement | HTMLCanvasElement; box: DOMRect; seen: View }
+type Picture = {
+  source: HTMLImageElement | HTMLCanvasElement
+  box: DOMRect
+  seen: View
+  /** A see-through canvas, drawn in the page's own ink. */
+  inked?: boolean
+}
 /** What of an element can be seen: its window, and how opaque it is. */
 type View = { left: number; top: number; right: number; bottom: number; alpha: number; look: CSSStyleDeclaration }
 
@@ -178,18 +188,22 @@ function paintPictures(pictures: Picture[], width: number, height: number) {
     own.beginPath()
     own.roundRect(box.left, box.top, box.width, box.height, parseFloat(look.borderTopLeftRadius) || 0)
     own.clip()
-    own.drawImage(source, box.left + (box.width - w) / 2, box.top + (box.height - h) / 2, w, h)
+    const [beside, above] = look.objectPosition.split(' ').map(part => parseFloat(part) / 100)
+    own.drawImage(source, box.left + (box.width - w) * beside, box.top + (box.height - h) * above, w, h)
     if (source instanceof HTMLCanvasElement) {
       // An opaque canvas: keep what stands out from its paper, and take the
-      // paper out of its colour, or pale edges would show in the dark.
+      // paper out of its colour, or pale edges would show in the dark. A
+      // see-through one (the hero's line) is all ink already.
       const image = own.getImageData(0, 0, own.canvas.width, own.canvas.height)
       const { data } = image
       const corner = 4 * (image.width + 1)
-      const [r, g, b] = data.slice(corner, corner + 3)
+      const [r, g, b, paper] = data.slice(corner, corner + 4)
       // On dark paper ink glows, and its dim halo is light, not ink.
       const full = r + g + b < 200 ? 330 : 210
       let ink = 0
+      picture.inked = !paper
       for (let i = 0; i < data.length; i += 4) {
+        if (!paper) { if (data[i + 3]) ink++; continue }
         const depth = Math.min(1, (Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b)) / full)
         if (depth < 0.42) { data[i + 3] = 0; continue }
         data[i] = r + (data[i] - r) / depth
@@ -208,12 +222,17 @@ function paintPictures(pictures: Picture[], width: number, height: number) {
 
 /** An even, slightly shaken spread of at most `most` grains over what's drawn. */
 function seats(data: Uint8ClampedArray, width: number, height: number, finest: number, most: number, scale = 1) {
-  let drawn = 0
-  for (let i = 3; i < data.length; i += 4) if (data[i] > 90) drawn++
-  const step = Math.max(finest, Math.sqrt(drawn / scale ** 2 / most))
   const across = Math.max(1, Math.ceil(width * scale))
+  // Which rows hold anything: most of a page is paper, and skipping it is what
+  // keeps the start quick with grains this fine.
+  const inRow = new Uint32Array(Math.ceil(height * scale) + 2)
+  let drawn = 0
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 90) { drawn++; inRow[((i / 4 / across) | 0) + 1]++ }
+  const step = Math.max(finest, Math.sqrt(drawn / scale ** 2 / most))
   const found: { at: number; x: number; y: number }[] = []
   for (let row = step / 2; row < height; row += step) {
+    const n = (row * scale) | 0
+    if (step < 2 && !(inRow[n] || inRow[n + 1] || inRow[n + 2])) continue
     for (let column = step / 2; column < width; column += step) {
       const x = Math.min(width - 1, Math.max(0, column + (Math.random() - 0.5) * step * 0.7))
       const y = Math.min(height - 1, Math.max(0, row + (Math.random() - 0.5) * step * 0.7))
@@ -285,8 +304,8 @@ export async function scatter(source: { x: number; y: number }, change: () => vo
   const { words, pictures } = readPage(width, height)
   const picture = paintPictures(pictures, width, height)
   const wordsWere = paintWords(words, width, height)
-  const inWords = seats(wordsWere, width, height, 1.3, MOST_WORDS)
-  const inPictures = seats(picture.data, width, height, 2.4, MOST_PICTURE, HALF)
+  const inWords = seats(wordsWere, width, height, FINEST_WORDS, MOST_WORDS)
+  const inPictures = seats(picture.data, width, height, FINEST_PICTURE, MOST_PICTURE, HALF)
   const count = inWords.found.length + inPictures.found.length
 
   const vmax = Math.max(width, height) / 100
@@ -296,9 +315,11 @@ export async function scatter(source: { x: number; y: number }, change: () => vo
   const pictureHomes = homesOf(picture.loose.map(p => ({ el: p.source, look: p.seen.look, box: p.box })), width, height, landing, source)
   const lasts = Math.max(0, ...[...wordHomes.homes, ...pictureHomes.homes].map(home => home.land))
   let returns: Animation[] = []
+  // Ended early, perhaps before the browser was ready to begin.
+  let over = false
 
   const flip = () => {
-    if (run !== latest) return change()
+    if (over || run !== latest) return change()
     // Freezes transitions first, so the new colours are read at once.
     root.classList.add('is-scattered')
     change()
@@ -316,11 +337,15 @@ export async function scatter(source: { x: number; y: number }, change: () => vo
     ]
     document.body.append(canvas)
     const wordsAre = paintWords(words, width, height)
+    // Pictures keep their colours, but what is drawn in ink changes with it.
+    const inked = picture.loose.filter(p => p.inked)
+    inked.forEach(p => p.source.dispatchEvent(new Event('recolour')))
+    const picturesAre = inked.length ? paintPictures(pictures, width, height).data : picture.data
     const seat = new Float32Array(count * 4)
     const was = new Uint8Array(count * 4), becomes = new Uint8Array(count * 4)
     const land = new Float32Array(count)
     let n = 0
-    for (const [{ found, body }, before, after, { landAt }] of [[inPictures, picture.data, picture.data, pictureHomes], [inWords, wordsWere, wordsAre, wordHomes]] as const) {
+    for (const [{ found, body }, before, after, { landAt }] of [[inPictures, picture.data, picturesAre, pictureHomes], [inWords, wordsWere, wordsAre, wordHomes]] as const) {
       for (const { at, x, y } of found) {
         seat.set([x, y, body, Math.random()], n * 4)
         was.set(before.subarray(at, at + 4), n * 4)
@@ -356,7 +381,8 @@ export async function scatter(source: { x: number; y: number }, change: () => vo
   let frame = 0
   let start = Infinity
   const finish = () => {
-    if (settle !== finish) return
+    if (over) return
+    over = true
     settle = undefined
     cancelAnimationFrame(frame)
     window.removeEventListener('scroll', finish)
@@ -378,6 +404,7 @@ export async function scatter(source: { x: number; y: number }, change: () => vo
   window.addEventListener('resize', finish)
 
   await wave?.ready.catch(() => {})
+  if (over) return
   start = performance.now()
   returns.forEach(animation => animation.play())
   const time = gl.getUniformLocation(program, 'time')
@@ -389,5 +416,5 @@ export async function scatter(source: { x: number; y: number }, change: () => vo
     if (now > lasts) finish()
     else frame = requestAnimationFrame(draw)
   }
-  if (settle === finish) draw()
+  draw()
 }

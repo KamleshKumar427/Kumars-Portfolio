@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { clockFace, createLight, dayStart, lightAt, onLine, pace, partAt, travel, wrapHour, type Trip } from './daylight'
+import { clockFace, createLight, lightAt, orbPlace, pace, travel, wrapHour, type Trip } from './daylight'
 
 /** On arrival the sun runs a few hours ahead, so the visitor sees it and
  * the light move together. */
@@ -9,10 +9,10 @@ const greeting = { seconds: 4.5, hours: 3.6 }
  * with the light already doing something. */
 const openingHour = (dark: boolean) => (dark ? 22.6 : 9.4)
 
-/** One clock drives the sun on its line, the lights and the water. Frame updates stay out
+/** One clock drives the sun, the lights and the water. Frame updates stay out
  * of React so a sunrise never restarts the school or the sound. */
 export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolean, reduced: boolean) {
-  const sky = useRef<HTMLDivElement>(null)
+  const orb = useRef<HTMLDivElement>(null)
   const hour = useRef(openingHour(pageDark))
   const light = useRef(createLight())
   const backdrop = useRef<HTMLDivElement>(null)
@@ -22,24 +22,24 @@ export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolea
   const playing = choice === 'playing' || (choice === 'default' && !reduced)
 
   const show = useCallback(() => {
-    const { night } = lightAt(hour.current, light.current)
+    const { night, orb: { sun, moon } } = lightAt(hour.current, light.current)
     if (backdrop.current) backdrop.current.style.opacity = String(night)
-    const el = sky.current
-    if (!el) return
+    const el = orb.current, pond = el?.offsetParent
+    if (!el || !pond) return
     const { time, name } = clockFace(hour.current)
-    const at = onLine(hour.current) - dayStart
-    el.style.setProperty('--at', String(at / 24))
-    el.style.setProperty('--high', String(-Math.cos(hour.current * Math.PI / 12)))
-    el.style.setProperty('--night', String(night))
-    // The moon slips out at the right end of the line and in again at the left.
-    el.style.setProperty('--there', String(Math.min(1, 3 * at, 3 * (24 - at))))
-    // On a trip the word it is going to lights up at once.
-    const part = partAt(trip.current?.to ?? hour.current)
-    el.querySelectorAll('.pond-parts button').forEach((word, i) => word.setAttribute('aria-pressed', String(i === part)))
+    const { left, top } = orbPlace(light.current.orb, pond.clientWidth / pond.clientHeight)
+    el.style.setProperty('--left', `${100 * left}%`)
+    el.style.setProperty('--top', `${100 * top}%`)
+    el.style.setProperty('--sun', String(sun))
+    el.style.setProperty('--moon', String(moon))
+    el.toggleAttribute('data-moon', moon > 0)
+    el.querySelector('.pond-orb-word > span')!.textContent = `Drag the ${moon > 0 ? 'moon' : 'sun'}`
+    el.toggleAttribute('data-sent', Boolean(trip.current))
     if (el.dataset.time === time) return
     el.dataset.time = time
+    el.querySelector('time')!.textContent = `${time} ${name}`
     const range = el.querySelector('input')!
-    range.value = String(60 * dayStart + 10 * Math.floor(6 * at + 1e-6))
+    range.value = String(10 * Math.floor(6 * wrapHour(hour.current) + 1e-6))
     range.setAttribute('aria-valuetext', `${time}, ${name}`)
   }, [])
 
@@ -86,27 +86,24 @@ export function usePondCycle(active: boolean, arrived: boolean, pageDark: boolea
   /** Hold the pond at one moment, as when the visitor drags the sun. */
   const hold = useCallback((at: number) => {
     trip.current = null
-    hour.current = Math.min(dayStart + 23.7, Math.max(dayStart + 0.3, at))
+    hour.current = wrapHour(at)
     setChoice('paused')
     show()
   }, [show])
 
-  /** Send the sun along the line to another hour, through everything between.
-   * Round the clock it may pass midnight, so dawn follows the night. */
-  function goTo(to: number, round = false) {
+  /** Send the sun down and wait for the moon, or the other way round, through
+   * every hour between. */
+  function turn() {
+    const to = openingHour(light.current.orb.moon === 0)
     if (reduced) { hold(to); return }
-    hour.current = onLine(hour.current)
-    if (round) {
-      const ahead = wrapHour(to - hour.current)
-      to = hour.current + (ahead <= 13 ? ahead : ahead - 24)
-    }
-    trip.current = { to, speed: trip.current?.speed ?? (playing ? pace(hour.current) : 0) }
+    hour.current = wrapHour(hour.current)
+    trip.current = { to: hour.current + wrapHour(to - hour.current), speed: trip.current?.speed ?? (playing ? pace(hour.current) : 0) }
     setChoice('paused')
     show()
   }
 
   return {
-    sky, light, hour, backdrop, playing, hold, goTo,
+    orb, light, hour, backdrop, playing, hold, turn,
     togglePlay: () => { trip.current = null; setChoice(playing ? 'paused' : 'playing') },
   }
 }

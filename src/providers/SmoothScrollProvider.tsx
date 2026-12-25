@@ -55,7 +55,11 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       history.replaceState(history.state, '', id === 'top' ? location.pathname : `#${id}`)
       target.tabIndex = -1
       target.focus({ preventScroll: true })
-      if (window.__lenis) window.__lenis.scrollTo(target, { offset: -64 })
+      // An entry that hasn't faded in yet sits a little low, and can't take
+      // the keyboard until it is there.
+      const low = Number(gsap.getProperty(target, 'y')) || 0
+      const arrive = () => target.focus({ preventScroll: true })
+      if (window.__lenis) window.__lenis.scrollTo(target, { offset: -low, onComplete: arrive })
       else target.scrollIntoView({ behavior: 'smooth' })
     }
     document.addEventListener('click', onClick)

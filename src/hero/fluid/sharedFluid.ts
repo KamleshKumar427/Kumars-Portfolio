@@ -1,9 +1,8 @@
 import { FluidSim } from './FluidSim'
 
 /**
- * One fluid for the whole visit. The hero on "/" and the hero on "/startups"
- * mount this same simulation and canvas, so ink painted on one page is still in
- * the water on the other. It lives in module memory only — a full page refresh
+ * One fluid for the whole visit, so ink painted on /startups is still in the
+ * water when a visitor comes back to it. It lives in module memory only — a full page refresh
  * starts with clear water.
  *
  * Only HeroFluid (a lazy chunk) imports this, so Three.js stays out of the

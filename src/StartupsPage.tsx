@@ -7,14 +7,17 @@ import { ImageSlot } from './components/ImageSlot'
 import { Lightbox, type LightboxMedia } from './components/Lightbox'
 import { Reveal } from './components/ui/Reveal'
 import { SiteFooter } from './components/SiteFooter'
+import { ContactSection } from './sections/ContactSection'
 import { inkConfig, resolveSwatch } from './hero/fluid/inkConfig'
 import { clearInk, useActiveInk } from './hero/fluid/inkSelection'
 import { useIsDark } from './hooks/useIsDark'
 import { useReducedMotion } from './hooks/useReducedMotion'
 import { useSeo } from './hooks/useSeo'
 import { seo } from './data/seo'
-import { profile } from './data/profile'
 import { splitPoint, xstryv } from './data/experience'
+import { WorkStage } from './work/WorkStage'
+import { scenes } from './work/scenes'
+import { useActs } from './work/useActs'
 
 const HeroFluid = lazy(() =>
   import('./hero/fluid/HeroFluid').then((m) => ({ default: m.HeroFluid })),
@@ -84,12 +87,29 @@ function StartupNav() {
   )
 }
 
-// Highlight cards: one per labelled point of the shared XSTRYV entry
-// (src/data/experience.ts), so this page and the home page always agree.
-const XSTRYV_CARDS = xstryv.points.map((point) => {
-  const { label, text } = splitPoint(point)
-  return { title: label ?? '', body: text }
-})
+/** One card per point of the shared XSTRYV entry (src/data/experience.ts), so
+ *  this page and the home page always agree, set around one large stage that
+ *  acts out the card with the filled ◆. */
+function XstryvCards() {
+  const { show, act, playing, next } = useActs(xstryv.points.length, '(max-width: 1100px)')
+  return (
+    <div className="startup-cards" ref={show}>
+      <WorkStage key={act.run} scene={scenes.xstryv[act.at]} playing={playing} onDone={next} />
+      {xstryv.points.map((point, i) => {
+        const { label, text } = splitPoint(point)
+        const on = i === act.at
+        return (
+          <div className={`startup-card${on ? ' is-on' : ''}`} key={point} data-act>
+            <div className="startup-card-title">
+              <span aria-hidden="true">{on ? '◆' : '◇'}</span> {label}
+            </div>
+            <p className="startup-card-body">{text}</p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 const PATHWAYS_SPECS = [
   ['Programme', 'Interdisciplinary pre-incubator'],
@@ -243,20 +263,7 @@ export function StartupsPage() {
 
                 {xstryv.stats ? <Figures stats={xstryv.stats} /> : null}
 
-                <div className="startup-cards">
-                  {XSTRYV_CARDS.map((card) => (
-                    <div className="startup-card" key={card.body}>
-                      {card.title ? (
-                        <div className="startup-card-title">
-                          <span aria-hidden="true">◇</span> {card.title}
-                        </div>
-                      ) : null}
-                      <p className="startup-card-body">
-                        <RichText text={card.body} />
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <XstryvCards />
 
                 <ul className="tags">
                   {xstryv.tech.map((t) => (
@@ -411,32 +418,17 @@ export function StartupsPage() {
         </section>
 
         {/* ░░ CONTACT ░░ */}
-        <section id="contact" className="section section--alt">
-          <div className="contact-inner">
-            <Reveal>
-              <div className="section-kicker">了 — Get in touch</div>
-            </Reveal>
-            <Reveal delay={0.05}>
-              <h2 className="contact-title">Building something? I like rooms full of founders.</h2>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <div className="contact-actions">
-                <a className="btn btn--seal" href={`mailto:${profile.email}`}>
-                  {profile.email} →
-                </a>
-                <a className="btn btn--ghost" href={profile.links.linkedin} target="_blank" rel="noopener noreferrer">
-                  LinkedIn
-                </a>
-                <a className="btn btn--ghost" href={profile.links.github} target="_blank" rel="noopener noreferrer">
-                  GitHub
-                </a>
-                <Link className="btn btn--ghost" to="/">
-                  ← Home
-                </Link>
-              </div>
-            </Reveal>
-          </div>
-        </section>
+        <ContactSection
+          mark="了"
+          label="Get in touch"
+          last={
+            <Link className="btn btn--ghost" to="/">
+              ← Home
+            </Link>
+          }
+        >
+          Building something? I like rooms full of <em>founders</em>.
+        </ContactSection>
       </main>
 
       <SiteFooter />

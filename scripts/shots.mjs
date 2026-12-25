@@ -17,8 +17,8 @@
  * sections are cut into screen-height slices so the text stays readable.
  *
  * By default the page runs with prefers-reduced-motion, so every section is
- * visible without scrolling through the reveals, and the hero shows its still
- * fallback instead of the live ink. Use --motion to see the real thing.
+ * visible without scrolling through the reveals, and the hero shows its first
+ * drawing, finished. Use --motion to see the real thing.
  *
  * The run also reports what a visitor would trip over: console errors, failed
  * requests, broken images, sideways scroll, and text smaller than 12px.

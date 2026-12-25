@@ -3,6 +3,7 @@ import { Reveal } from '../components/ui/Reveal'
 import { projectsByCategory, type Project, type ProjectCategory } from '../data/projects'
 import { writings, type Writing } from '../data/writings'
 import { Lightbox, type LightboxMedia } from '../components/Lightbox'
+import { useTabAutoplay } from '../hooks/useTabAutoplay'
 
 type LabTab = ProjectCategory | 'WRITING'
 
@@ -211,59 +212,14 @@ const TABS: { id: LabTab; label: string; kanji: string }[] = [
 /** How long each tab stays before the next one comes in. */
 const DWELL_MS = 5000
 
-/**
- * The tabs move on by themselves so a visitor who never touches them still
- * sees all three. A bar inside the active tab fills over DWELL_MS and the
- * next tab comes in when it's full. It waits whenever someone could be
- * reading or deciding: while the section is mostly off screen, while the
- * pointer is over the projects or the tabs, while the browser tab is hidden.
- * Hovering a tab opens it; clicking or using the keyboard on a tab is a
- * choice, so the tabs stop moving on their own after that. Reduced motion:
- * no auto-advance at all.
- */
-function useTabAutoplay(
-  sectionRef: React.RefObject<HTMLElement | null>,
-  tab: LabTab,
-  setTab: (t: LabTab) => void,
-) {
-  const [inView, setInView] = useState(false)
-  const [hovering, setHovering] = useState(false)
-  const [stopped, setStopped] = useState(false)
-  const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [visible, setVisible] = useState(true)
-
-  useEffect(() => {
-    const onVis = () => setVisible(document.visibilityState === 'visible')
-    document.addEventListener('visibilitychange', onVis)
-    const el = sectionRef.current
-    const io = el ? new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 }) : null
-    if (el && io) io.observe(el)
-    return () => {
-      document.removeEventListener('visibilitychange', onVis)
-      io?.disconnect()
-    }
-  }, [sectionRef])
-
-  const enabled = !stopped && !reduced
-  const running = enabled && inView && !hovering && visible
-  const next = () => {
-    const i = TABS.findIndex((t) => t.id === tab)
-    setTab(TABS[(i + 1) % TABS.length].id)
-  }
-  const hold = {
-    onPointerEnter: (e: React.PointerEvent) => e.pointerType === 'mouse' && setHovering(true),
-    onPointerLeave: (e: React.PointerEvent) => e.pointerType === 'mouse' && setHovering(false),
-  }
-  return { enabled, running, next, hold, stop: () => setStopped(true) }
-}
-
 export function LabSection() {
   const [tab, setTab] = useState<LabTab>('GENERAL')
   const [lightbox, setLightbox] = useState<LightboxMedia | null>(null)
   const list = tab === 'WRITING' ? [] : projectsByCategory(tab)
   const [featured, ...rest] = list
   const sectionRef = useRef<HTMLElement>(null)
-  const auto = useTabAutoplay(sectionRef, tab, setTab)
+  const auto = useTabAutoplay(sectionRef)
+  const next = () => setTab(TABS[(TABS.findIndex((t) => t.id === tab) + 1) % TABS.length].id)
   const hoverTimer = useRef<number | undefined>(undefined)
 
   // Keep the panel at the tallest height it has shown, so the page below
@@ -341,7 +297,7 @@ export function LabSection() {
                       animationDuration: `${DWELL_MS}ms`,
                       animationPlayState: auto.running ? 'running' : 'paused',
                     }}
-                    onAnimationEnd={auto.next}
+                    onAnimationEnd={next}
                   />
                 ) : null}
               </button>

@@ -21,6 +21,7 @@ export const pondFragment = /* glsl */ `
   uniform vec4 fireflies[${FIREFLIES}]; // position, height above the water, brightness
   uniform int wakeCount;
   uniform vec4 wakes[${MAX_WAKES}]; // position, age, strength
+  uniform vec4 orb; // the sun or the moon in the water: place, then how clearly each shows
   uniform vec4 leaper, twinAt, twinMap; // nose and tail of its shadow; middle of the koi and of its twin
   uniform vec4 leaperShadow; // width, darkness, height, how clearly it is mirrored
 
@@ -277,11 +278,41 @@ export const pondFragment = /* glsl */ `
     }
     col = mix(col, mirrored, reflectivity * (1.0 - 0.66*fish.a));
 
+    // The sun, and at night the moon, lies in the water and can be taken hold
+    // of. It stays round enough to be read at a glance: small ripples only
+    // fray its edge, and pull loose slivers of it out below.
+    vec2 fromOrb = P.xy - orb.xy*asp;
+    float faint = (orb.z + orb.w) * (1.0-dry);
+    if (faint > 0.0 && dot(fromOrb,fromOrb) < 0.09) {
+      const float size = 0.037;
+      vec2 at = fromOrb/size;
+      float lap2 = sin(at.y*9.0 + 1.3*sin(at.x*1.7 + waveTime*0.8) - waveTime*2.1) + 0.6*sin(at.y*15.0 + at.x*2.0 + waveTime*1.7);
+      at.x += lap2 * mix(0.014, 0.055, smoothstep(0.2,-1.1,at.y));
+      at += 0.28*n.xy;
+      float r = length(at);
+      float disc = 1.0 - smoothstep(0.93, 1.05, r);
+      // Slivers of it on the ripples just below.
+      float lower = -at.y - 1.0;
+      float sliver = smoothstep(0.55,1.0,0.5+0.5*lap2) * smoothstep(0.0,0.12,lower) * exp(-2.2*lower) * (1.0-smoothstep(0.55,0.80,abs(at.x)));
+      vec3 hot = mix(vec3(1.0,0.50,0.16), vec3(1.0,0.90,0.62), smoothstep(0.35,0.95,reach));
+      // Brighter in the middle by day; seas and a soft limb on the moon.
+      vec3 face = mix(vec3(1.0,0.97,0.88), hot, smoothstep(0.1,1.0,r));
+      if (orb.w > 0.0) {
+        vec2 globe = at*mat2(0.80,0.60,-0.60,0.80);
+        float seas = 0.55*foamNoise(globe*1.9 + vec2(4.3,7.9)) + 0.30*foamNoise(globe*4.3 + 2.0) + 0.15*foamNoise(globe*9.7);
+        seas = smoothstep(0.36,0.68,seas) * (1.0-smoothstep(0.60,1.0,r));
+        face = vec3(0.70,0.76,0.84) * (1.0-0.45*seas) * (1.0-0.22*min(1.0,r*r));
+      }
+      float halo = exp(-1.5*max(0.0,r-1.0)) * (orb.w > 0.0 ? 0.13 : 0.26) + 0.10*exp(-0.35*r*r);
+      col += (orb.w > 0.0 ? vec3(0.62,0.74,0.95) : hot) * halo * faint * (1.0-0.6*fish.a);
+      col = mix(col, face, max(disc, 0.8*sliver) * faint * (1.0-0.25*fish.a));
+    }
+
     // Single facets catch the sun and lose it again. Around the sun's own
     // reflection they gather into a path of sparks, widest when it is low.
     float low = smoothstep(0.57, 0.70, length(sunDirection.xy));
     if (low > 0.0) {
-      vec2 fromGlitter = P.xy - (0.5*asp + sunDirection.xy*vec2(0.86,0.30)*asp);
+      vec2 fromGlitter = fromOrb;
       vec2 grid = P.xy*vec2(74.0,96.0) + n.xy*7.0;
       vec2 cell = floor(grid);
       vec2 seat = vec2(foamHash(cell), foamHash(cell+37.0));

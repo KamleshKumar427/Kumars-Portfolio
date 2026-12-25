@@ -1,72 +1,74 @@
+import type { Figure } from '../components/Figures'
+import type { DrawingId } from '../hero/drawings'
+
 export type Education = {
+  /** its address on the home page: #education-<id> */
+  id: string
   degree: string
   school: string
   period: string
-  /** Logo under public/images/education/ */
-  logo?: string
-  /** mono logos (e.g. Helsinki wordmark) invert on dark; color logos stay as-is */
-  logoTheme?: 'mono' | 'color'
-  /** what the degree is actually pointed at */
-  focus?: string
-  note?: string
-  /** claims worth stating in full */
-  points?: string[]
-  /** figures, shown on the Record slip. Don't repeat them in `points`. */
-  stats?: { value: string; label: string }[]
+  /** the city it was in, drawn in one line above the entry */
+  city: { drawing: DrawingId; alt: string }
+  /** three for each degree, so the two cards mirror each other */
+  stats: Figure[]
+  /** the thesis or the final-year project */
+  project: { label: string; text: string }
   /** coursework worth naming */
-  courses?: string[]
-  /** proof: transcripts, certificates, profiles */
-  links?: { label: string; href: string }[]
+  courses: string[]
+  transcript: string
 }
 
 export const education: Education[] = [
   {
+    id: 'msc',
     degree: 'MSc Computer Science',
     school: 'University of Helsinki',
     period: 'Sep 2025 — May 2027',
-    logo: '/images/education/helsinki.svg',
-    logoTheme: 'mono',
-    focus:
-      'Study track: Software Engineering — scalable systems, full-stack development, ML/deep learning and MLOps.',
-    points: [
-      'Master’s thesis with Optomed Oy: an AI algorithm that looks for eye damage from high blood pressure in cats (hypertensive retinopathy), using images of the retina.',
-      'Funded by an AI Thesis Grant from the Technology Industries of Finland Centennial Foundation.',
-    ],
+    city: { drawing: 'cathedral', alt: 'Helsinki Cathedral, drawn in one line' },
     stats: [
       { value: '4.9 / 5', label: 'Grade' },
-      { value: '90 / 90 ECTS', label: 'Coursework completed' },
-      { value: 'AI · retinal images', label: 'Master’s thesis · 30 ECTS · ongoing' },
-      { value: '100%', label: 'Scholarship · merit-based' },
+      { value: '90 / 90', label: 'Coursework ECTS' },
+      { value: '100%', label: 'Merit scholarship' },
     ],
+    project: {
+      label: 'Master’s thesis with Optomed Oy',
+      text: 'An AI algorithm that looks for eye damage from high blood pressure in cats (hypertensive retinopathy), using images of the retina. Ongoing, and funded by an AI Thesis Grant from the Technology Industries of Finland Centennial Foundation.',
+    },
     courses: [
       'Distributed Systems',
       'DevOps',
       'Machine Learning',
       'MLOps',
       'Docker',
-      'Full-Stack (React · TypeScript · Node)',
+      'Full-Stack (React, TypeScript, Node)',
       'Data Warehousing & BI',
       'Software Architecture',
     ],
-    links: [
-      {
-        label: 'Transcript',
-        href: 'https://drive.google.com/file/d/1wKcTWc5bp_OL3i7F3ANYalVgW1f-oRul/view?usp=drive_link',
-      },
-    ],
+    transcript: 'https://drive.google.com/file/d/1wKcTWc5bp_OL3i7F3ANYalVgW1f-oRul/view?usp=drive_link',
   },
   {
+    id: 'bsc',
     degree: 'BSc Computer Science',
     school: 'NUST · Islamabad',
     period: 'Sep 2020 — Jun 2024',
-    logo: '/images/education/nust.svg',
-    logoTheme: 'color',
-    focus: 'Computer-science fundamentals, with a final year spent on VR and language models.',
-    points: [
-      'Vice-President of Hack Club and a United Nations Millennium Fellow.',
+    city: { drawing: 'mosque', alt: 'The Faisal Mosque in Islamabad, drawn in one line' },
+    stats: [
+      { value: '100%', label: 'Merit scholarship' },
+      {
+        value: 'VP',
+        label: 'Hack Club\u00a0↗',
+        href: 'https://drive.google.com/file/d/1m9TwM5f71ssgoHWki6CvfqVYYEVvjyzq/view?usp=drive_link',
+      },
+      {
+        value: 'UN',
+        label: 'Millennium Fellow\u00a0↗',
+        href: 'https://drive.google.com/drive/u/0/folders/1g2FoR_6SYC1bY6Og4j09LgebYkWnFTrw',
+      },
     ],
-    stats: [{ value: '100%', label: 'Scholarship · merit-based' }],
-    note: 'Final-year project: WebXR metaverse classroom with a fine-tuned LLaMA-2 7B model on Meta Quest 2.',
+    project: {
+      label: 'Final-year project',
+      text: 'A WebXR metaverse classroom with a fine-tuned LLaMA-2 7B model, on Meta Quest 2.',
+    },
     courses: [
       'Databases',
       'Distributed Computing',
@@ -75,19 +77,6 @@ export const education: Education[] = [
       'OOP',
       'Data Structures & Algorithms',
     ],
-    links: [
-      {
-        label: 'Transcript',
-        href: 'https://drive.google.com/file/d/1JHPBLhS0tAdyOVVjbnvBHtfLHKrYHLy8/view?usp=sharing',
-      },
-      {
-        label: 'United Nations Millennium Fellow',
-        href: 'https://drive.google.com/drive/u/0/folders/1g2FoR_6SYC1bY6Og4j09LgebYkWnFTrw',
-      },
-      {
-        label: 'Vice-President · Hack Club',
-        href: 'https://drive.google.com/file/d/1m9TwM5f71ssgoHWki6CvfqVYYEVvjyzq/view?usp=drive_link',
-      },
-    ],
+    transcript: 'https://drive.google.com/file/d/1JHPBLhS0tAdyOVVjbnvBHtfLHKrYHLy8/view?usp=sharing',
   },
 ]

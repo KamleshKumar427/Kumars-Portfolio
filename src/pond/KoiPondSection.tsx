@@ -95,8 +95,10 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
   // First the names, then how to feed them, then the sun. One thing at a time.
   const meeting = interactive && !met
   const settled = arrived && !meeting
-  const { sky, light, hour, backdrop, playing, hold, goTo, togglePlay } =
+  const { orb, light, hour, backdrop, playing, hold, turn, togglePlay } =
     usePondCycle(active && (ready || !interactive), settled, pageDark, reduced)
+
+  const playLabel = `${playing ? 'Pause' : 'Play'} the pond’s day`
 
   const onEnterRef = useRef<() => void>(() => {})
   const release = usePondPin(sectionRef, {
@@ -263,9 +265,15 @@ export function KoiPondSection({ headerRef }: { headerRef: RefObject<HTMLElement
         </div>
       )}
 
+      <PondSky orb={orb} hour={hour} arrived={settled} drawn={renderer === 'school' || !interactive} hold={hold} turn={turn} />
+
       <div className="pond-sound-rail">
         <div className="pond-controls" role="group" aria-label="Pond settings">
-          <PondSky sky={sky} hour={hour} playing={playing} arrived={settled} togglePlay={togglePlay} hold={hold} goTo={goTo} />
+          <button type="button" className="pond-play" aria-label={playLabel} title={playLabel} onClick={togglePlay}>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              {playing ? <path d="M8 6.5h2.6v11H8zm5.4 0H16v11h-2.6z" /> : <path d="M8.5 6v12l9.5-6z" />}
+            </svg>
+          </button>
           <ShoreSound epoch={waveStart} pondRef={soundRef} />
         </div>
       </div>

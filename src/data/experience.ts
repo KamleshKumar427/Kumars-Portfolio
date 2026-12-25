@@ -1,5 +1,7 @@
-// Selected Work: the three roles, word for word from Kamlesh's CV (2026-10-17).
+// Selected Work: the three roles, from Kamlesh's CV.
 export type Experience = {
+  /** its address on the home page: #experience-<id> */
+  id: string
   /** display index, e.g. "01" */
   n: string
   /** meta lines under the number (dates · employment · place) */
@@ -9,7 +11,8 @@ export type Experience = {
   /** job title from CV */
   title: string
   summary: string
-  /** one or two highlighted ◇ points */
+  /** "Lead: sentence." The lead (32 characters at most) is set in bold on its own
+   *  line. The first four each have a scene, in this order, in src/work/scenes.tsx. */
   points: string[]
   /** labelled figures for this role, shown as chips */
   stats?: { value: string; label: string; href?: string }[]
@@ -21,6 +24,7 @@ export type Experience = {
  *  pages can't drift apart again (they had: "sole engineer, 50+ commits" on one,
  *  different figures on the other). */
 export const xstryv: Experience = {
+  id: 'xstryv',
   n: '01',
   meta: ['MAR–JUN 2026', 'FULL-TIME', 'ESPOO, FINLAND'],
   kicker: 'XSTRYV · HR-Tech Platform',
@@ -28,11 +32,11 @@ export const xstryv: Experience = {
   summary:
     "A startup recruitment platform connecting talent with companies, used by **3,000+** users and **250+** startups. Joined as the only engineer and a core team member, leading the platform’s technical side end-to-end.",
   points: [
-    "Built a **multi-user messaging system** between companies and talent, featuring in-chat acceptance/rejection workflows and scheduled Inngest background jobs to deliver **rate-limited email notifications**.",
-    "**Implemented a self-serve applicant workflow** so companies can independently manage hiring on the platform, with Excel data export and bulk in-platform messaging announcements.",
-    "Implemented an **Upstash Redis caching layer** and Sentry error tracking from scratch, boosting **system performance** and **observability**.",
-    "**Traced a race condition** between two signup paths that caused mismatched user IDs across database tables and metadata, diagnosed the root cause, and shipped a permanent fix.",
-    "Participated in product and market discussions, shaped decisions, built a full understanding of the business alongside the code, and hired two new developer interns.",
+    'Multi-user messaging system: Built for companies and talent, with accept and reject inside the chat. Scheduled Inngest background jobs send rate-limited email notifications.',
+    'Self-serve applicant workflow: Built so companies can manage hiring on their own, with Excel data export and bulk messaging inside the platform.',
+    'Redis caching and error tracking: Set up Upstash Redis and Sentry from scratch, which improved system performance and observability.',
+    'Race condition in signup: Traced a bug between two signup paths that left mismatched user IDs across database tables and metadata, found the root cause, and shipped a permanent fix.',
+    'Product and hiring: Took part in product and market discussions, shaped decisions, learned the business alongside the code, and hired two developer interns.',
   ],
   stats: [
     { value: '2', label: 'developer interns onboarded' },
@@ -46,6 +50,7 @@ export const xstryv: Experience = {
 export const experience: Experience[] = [
   xstryv,
   {
+    id: 'datapulse',
     n: '02',
     meta: ['JUN 2024–JUL 2025', 'FULL-TIME', 'IRELAND · REMOTE'],
     kicker: 'Datapulse Technologies · Payment Gateway',
@@ -53,12 +58,12 @@ export const experience: Experience[] = [
     summary:
       'A legacy payment gateway, 25+ years old, processing tens of millions of euros in 20+ currencies. It meets PCI DSS Level 1, the strictest compliance level for card payments. Worked with teams in Ireland, Cyprus, and Pakistan.',
     points: [
-      'Cut end-to-end payment processing time by **11%** by optimizing slow SQL queries and indexes, and making transaction status updates asynchronous.',
-      'Built the end-to-end **Google Pay** integration (APIs, token handling, and webhooks) and collaborated with Google’s technical team to qualify as an official participating processor.',
-      'Migrated an in-house MSSQL server database to a **managed YugabyteDB service on Azure**, moving millions of rows with multi-tenant database isolation.',
-      'Worked directly with **gateway customers** to resolve technical issues (webhooks, risk rules, performance) and ship fixes to production.',
-      'Helped complete the **Apple Pay integration** in the core gateway.',
-      'Improved data consistency and user experience across platforms by designing PCI-compliant, JWT-secured **REST APIs** for direct mobile integration.',
+      '11% faster payments: Cut end-to-end processing time by optimizing slow SQL queries and indexes, and making transaction status updates asynchronous.',
+      'Google Pay, end to end: Built the integration (APIs, token handling, and webhooks) and worked with Google’s technical team to qualify as an official participating processor.',
+      'Database migration to Azure: Moved millions of rows from an in-house MSSQL server to a managed YugabyteDB service, with multi-tenant database isolation.',
+      'Direct work with customers: Solved technical issues for gateway customers (webhooks, risk rules, performance) and shipped the fixes to production.',
+      'Apple Pay: Helped complete the integration in the core gateway.',
+      'REST APIs for mobile: Designed PCI-compliant, JWT-secured APIs for direct mobile integration, which improved data consistency and user experience across platforms.',
     ],
     stats: [
       { value: '11%', label: 'faster payment processing' },
@@ -69,6 +74,7 @@ export const experience: Experience[] = [
     href: 'https://pbtgateway.com/',
   },
   {
+    id: 'bitnine',
     n: '03',
     meta: ['NOV 2022–NOV 2023', 'PART-TIME', 'SOUTH KOREA · REMOTE'],
     kicker: 'Bitnine Global · Apache AGE',
@@ -76,10 +82,10 @@ export const experience: Experience[] = [
     summary:
       'Contributed 11 merged pull requests to **Apache AGE**, an open-source graph database extension for PostgreSQL.',
     points: [
-      'Made AGE’s Cypher queries work with **Pgpool-II**, a load-balancing tool for PostgreSQL.',
-      'Wrote C code that lets Pgpool-II parse each Cypher query and route it: sending reads to replica servers and writes to the main server. Covered the change with **regression tests**.',
-      'Built the Go backend for a desktop app for managing AGE databases. Wrote the REST APIs, routing, and sessions that let users connect to a database, run queries and visualize query results.',
-      'Contributed to AgeDB-Cloud, a web app for using AGE in the browser without installing it. Set up automatic deployment to a **DigitalOcean** VM with **GitHub Actions**.',
+      'Load balancing for AGE: Made AGE’s Cypher queries work with Pgpool-II, a load-balancing tool for PostgreSQL.',
+      'Query routing in C: Wrote the code that lets Pgpool-II parse each Cypher query, then send reads to replica servers and writes to the main one. Covered by regression tests.',
+      'Go backend for a desktop app: Wrote the REST APIs, routing, and sessions that let users connect to an AGE database, run queries, and visualize the results.',
+      'AgeDB-Cloud, in the browser: Contributed to a web app for using AGE without installing it, and set up automatic deployment to a DigitalOcean VM with GitHub Actions.',
     ],
     stats: [
       {

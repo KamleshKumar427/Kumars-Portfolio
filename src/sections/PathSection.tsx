@@ -1,9 +1,11 @@
-import { ProofLinks, RecordSlip } from '../components/RecordSlip'
+import { useRef } from 'react'
+import { Figures } from '../components/Figures'
 import { Reveal } from '../components/ui/Reveal'
-import { education } from '../data/education'
+import { education, type Education } from '../data/education'
+import { useOneLine } from '../hero/useOneLine'
 
-/** Degrees as transcript slips: the story on the left, the figures on a
- *  "Record" slip on the right, with the first proof link in its header. */
+/** Two degrees as cards that mirror each other, each under the city it was in.
+ *  One line runs under both cities, drawn again every time it comes into view. */
 export function PathSection() {
   return (
     <section id="education" className="section">
@@ -21,63 +23,53 @@ export function PathSection() {
           </div>
         </Reveal>
 
-        <Reveal stagger>
-          {education.map((edu) => {
-            const links = edu.links ?? []
-            const slip = edu.stats?.length ? edu.stats : null
-            // With a slip, the first link moves into its header.
-            const ownLinks = slip ? links.slice(1) : links
-            return (
-              <article className={`slip-item${slip ? '' : ' slip-item--solo'}`} key={edu.degree}>
-                <div className="slip-main">
-                  <div className="slip-period">{edu.period}</div>
-                  <h3 className="slip-title">{edu.degree}</h3>
-                  <div className="edu-school">
-                    {edu.logo ? (
-                      <img
-                        className={`edu-logo ${edu.logoTheme === 'mono' ? 'edu-logo--mono' : ''}`}
-                        src={edu.logo}
-                        alt=""
-                        loading="lazy"
-                      />
-                    ) : null}
-                    <span>{edu.school}</span>
-                  </div>
-
-                  {edu.focus ? <p className="slip-summary">{edu.focus}</p> : null}
-
-                  {edu.points ? (
-                    <div className="work-points">
-                      {edu.points.map((point) => (
-                        <div className="work-point" key={point}>
-                          {point}
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {edu.note ? <p className="edu-note">{edu.note}</p> : null}
-
-                  {edu.courses ? (
-                    <ul className="tags edu-courses" aria-label="Courses">
-                      <li className="edu-courses-label" aria-hidden="true">Courses</li>
-                      {edu.courses.map((course) => (
-                        <li className="chip" key={course}>
-                          {course}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  <ProofLinks links={ownLinks} />
-                </div>
-
-                {slip ? <RecordSlip stats={slip} link={links[0]} /> : null}
-              </article>
-            )
-          })}
+        <Reveal stagger className="degrees">
+          {education.map((edu) => <Degree key={edu.id} edu={edu} />)}
         </Reveal>
       </div>
     </section>
+  )
+}
+
+function Degree({ edu }: { edu: Education }) {
+  const entry = useRef<HTMLElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const line = useOneLine({ stage: entry, canvas, box }, edu.city.drawing, true)
+  return (
+    <article id={`education-${edu.id}`} className="degree" ref={entry}>
+      <canvas ref={canvas} className="degree-line" role="img" aria-label={edu.city.alt} />
+      {/* Where the city goes: the canvas reads this box's place. */}
+      <div ref={box} className="degree-city" aria-hidden="true" onPointerEnter={() => line.current?.again()} />
+
+      <div className="degree-card">
+        <header>
+          <h3 className="degree-school">{edu.school}</h3>
+          <div className="degree-facts">
+            <p className="degree-name">{edu.degree}</p>
+            <p className="degree-period">{edu.period}</p>
+          </div>
+        </header>
+
+        <Figures stats={edu.stats} />
+
+        <div className="degree-part">
+          <h4>{edu.project.label}</h4>
+          <p>{edu.project.text}</p>
+        </div>
+
+        <div className="degree-part">
+          <div className="degree-part-head">
+            <h4>Courses</h4>
+            <a className="record-link" href={edu.transcript} target="_blank" rel="noopener noreferrer">
+              Transcript ↗
+            </a>
+          </div>
+          <ul className="degree-courses">
+            {edu.courses.map((course) => <li key={course}>{course}</li>)}
+          </ul>
+        </div>
+      </div>
+    </article>
   )
 }

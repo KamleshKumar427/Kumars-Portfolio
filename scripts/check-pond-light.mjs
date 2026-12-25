@@ -3,7 +3,7 @@
 // goes out of range or disagrees with the clock. Run: node scripts/check-pond-light.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import { clockFace, createLight, dayParts, lightAt, onLine, pace, partAt, travel, wrapHour } from '../src/pond/daylight.ts'
+import { clockFace, createLight, lightAt, orbHour, orbPlace, pace, travel, wrapHour } from '../src/pond/daylight.ts'
 import { float, pointedAt } from '../src/pond/names.ts'
 import { koiConfig, wakeLimits } from '../src/pond/koiConfig.ts'
 import { gravity, leapAt, leapPose, leapSeconds, pickLeap, planLeap, stepLeap, stepLeaps } from '../src/pond/leap.ts'
@@ -27,7 +27,7 @@ assert.deepEqual(clockFace(23.99), { time: '23:50', name: 'Night' })
 for (let m = 0; m < 1440; m += 10) assert.equal(clockFace(m / 60).time, `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
 assert.deepEqual([6, 12, 18, 0].map(h => clockFace(h).name), ['Dawn', 'Noon', 'Sunset', 'Night'])
 
-// The sun is up when the dial says so, and only the sun is allowed a warm
+// The sun is up when the clock says so, and only the sun is allowed a warm
 // colour. A tint in the sky, the water or the foam turns an hour into a filter.
 for (let hour = 0; hour < 24; hour += 0.1) {
   const light = lightAt(hour, createLight())
@@ -44,12 +44,21 @@ near(flat(lightAt(12, createLight())), [1.55, 1.4818, 1.3506, 0.3621, 0.4702, 0.
 near(flat(lightAt(9, createLight())), [1.42, 1.2373, 0.9549, 0.3245, 0.4196, 0.4617, 0.4851, 0.7157, 0.8388, 1, 0.9047, 0.7454, 0.1144, 0.5271, 0.4564, 0.0012, 0.1119, 0.15, 0.9301, 0.9216, 0.8388, -0.5755, 0.3886, 0.1733, 0.08, 0, 1])
 near(flat(lightAt(0, createLight())), [0, 0, 0, 0.0195, 0.0361, 0.072, 0.0331, 0.0802, 0.2086, 0.1095, 0.1981, 0.3813, 0.008, 0.0194, 0.0423, 0.0021, 0.0048, 0.013, 0.0742, 0.1144, 0.1878, -0.86, 0.24, 1, 0, 1, 0])
 
-// The words under the line: each lights up at its own hour, and all day one is lit.
-dayParts.forEach((part, i) => assert.equal(partAt(part.hour), i))
-for (let hour = 0; hour < 24; hour += 0.1) assert(dayParts[partAt(hour)], `no word is lit at ${hour.toFixed(1)}`)
-assert.deepEqual([onLine(3.9), onLine(4), onLine(24)].map(h => +h.toFixed(1)), [27.9, 4, 24])
+// The sun or the moon in the water: one of them all day, never both, moving to
+// the right. Pulling it to a place gives the hour at which it lies there.
+for (const aspect of [0.46, 1.6]) {
+  let x = 0
+  for (let hour = 0; hour < 24; hour += 0.1) {
+    const { orb } = lightAt(hour, createLight()), { left, top } = orbPlace(orb, aspect)
+    assert(orb.sun * orb.moon === 0 && left > 0 && left < 1 && top > 0.2 && top < 0.6, `the orb is lost at ${hour.toFixed(1)}`)
+    assert(orb.x > x || orb.sun + orb.moon < 0.2, `the orb turns back at ${hour.toFixed(1)}`)
+    x = orb.x
+    if (x > 0.04 && x < 0.96) assert(Math.abs(orbHour(hour, left, aspect).hour - hour) < 1e-6, `it slips out of the hand at ${hour.toFixed(1)}`)
+  }
+}
+assert.deepEqual([orbHour(12, 2, 1.6).leaving, orbHour(12, -1, 1.6).leaving], [true, false])
 
-// Pressing one: slow, always toward its goal, and it lands exactly.
+// Pressing it: slow, always toward its goal, and it lands exactly.
 function ride(from, to, turnBackAfter = Infinity) {
   const trip = { to, speed: 0 }
   let hour = from, seconds = 0

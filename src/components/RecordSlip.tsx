@@ -9,7 +9,7 @@ type RecordSlipProps = {
 }
 
 /**
- * The "Record" slip beside an education entry or an honour: its figures as a
+ * The "Record" slip beside an honour: its figures as a
  * transcript, label on the left, value on the right, joined by a dotted
  * leader. "Record" is a UI label, not data.
  */

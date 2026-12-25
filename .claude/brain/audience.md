@@ -33,7 +33,7 @@ The site has one job: get the right people to contact Kamlesh, or to keep Kamles
 
 ### Design-literate visitor (the site as a work sample)
 - Notices type, spacing, motion, speed, accessibility and consistency.
-- The ink hero and the koi pond are for this visitor. They must never slow down or block the recruiter's path.
+- The hero's line drawings and the koi pond are for this visitor. They must never slow down or block the recruiter's path.
 
 ## The three tests
 
@@ -51,9 +51,9 @@ The site, the CV and LinkedIn tell one story:
 - That has happened in three places: a PCI DSS Level 1 payment gateway (Datapulse), a live recruitment platform run as its sole full-stack engineer (XSTRYV), and open-source tooling for Apache AGE, close to PostgreSQL internals (Bitnine, part-time).
 - Around that: an MSc at the University of Helsinki (4.9/5), AI projects, and managers who vouch for the work.
 
-The hero has no tagline any more (removed 2026-10-06): name, title, location. About carries the summary.
+The hero has no tagline any more (removed 2026-10-06): name, title, location. The line drawing beside it shows the AI thesis and three fields of work, one caption at a time (2026-12-25). About carries the summary.
 
-**Open question for Kamlesh, not for Claude to settle:** the title. The hero says "AI Full-Stack Software Engineer" (set 2026-10-06). The CV says "Full-Stack Software Engineer, AI Agents & DevOps". About lists "Forward Deployed Engineer · Software Architect" as aspirations (set 2026-10-05). A recruiter writes down one title. Raise this whenever a change touches the hero, About, the page title or the SEO text.
+The title is "AI Full-Stack Software Engineer", confirmed by Kamlesh on 2026-12-25. The CV words it differently on purpose.
 
 ## The page, section by section
 
@@ -61,7 +61,7 @@ What each section is for. When you change a section, keep it doing its job. If i
 
 | # | Section (id) | Its job | Main visitor |
 |---|---|---|---|
-| 1 | Hero (`hero`) | Who, what, where, available; sets the tone (ink on water) | everyone |
+| 1 | Hero (`hero`) | Who, what, where, available; work and studies drawn in one line | everyone |
 | 2 | About (`about`) | The one first-person gist, plus quick facts | recruiter |
 | 3 | Experience (`experience`) | The evidence: three roles, figures, what was done | hiring manager, recruiter |
 | 4 | Koi pond (no id; class `koi-section`) | A playful breather and a craft moment. Must never trap the scroll | design-literate |
